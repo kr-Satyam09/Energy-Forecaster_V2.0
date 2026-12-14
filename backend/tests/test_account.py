@@ -52,9 +52,28 @@ def test_delete_needs_csrf(client):
     assert count(client, User) == 1
 
 
-def test_anonymous_forecasts_survive_other_users_deletion(client):
+def test_other_users_data_survives_a_deletion(app_factory):
+    from fastapi.testclient import TestClient
+    with TestClient(app_factory()) as a, TestClient(app_factory()) as b:
+        register(a, "a@example.com"); a.post("/api/forecast", json=forecast_body())
+        register(b, "b@example.com"); b.post("/api/forecast", json=forecast_body())
+        b.request("DELETE", "/api/account", json={"confirm": "DELETE"})
+        assert count(a, Forecast) == 1 and a.get("/api/forecasts").json()["total"] == 1
+
+
+def test_profile_update_and_generated_avatar(client):
+    me = register(client).json()
+    assert me["avatar"]["source"] == "generated" and 0 <= me["avatar"]["seed"] <= 11
+    r = client.patch("/api/account/profile", json={"display_name": "Satyam", "avatar_seed": 7})
+    assert r.status_code == 200 and r.json()["display_name"] == "Satyam" and r.json()["avatar"]["seed"] == 7
+    assert client.patch("/api/account/profile", json={"avatar_seed": 12}).status_code == 422
+    assert client.patch("/api/account/profile", json={"avatar_source": "google"}).status_code == 422   # no Google photo
+    assert client.patch("/api/account/profile", json={"role": "admin"}).status_code == 422             # mass assignment
+
+
+def test_profile_update_needs_csrf_and_sign_in(client):
     with_csrf(client)
-    client.post("/api/forecast", json=forecast_body())          # anonymous
+    assert client.patch("/api/account/profile", json={"display_name": "x"}).status_code == 401
     register(client)
-    client.request("DELETE", "/api/account", json={"confirm": "DELETE"})
-    assert count(client, Forecast) == 1
+    del client.headers["X-CSRF-Token"]
+    assert client.patch("/api/account/profile", json={"display_name": "x"}).status_code == 403

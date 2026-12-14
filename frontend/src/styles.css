@@ -1,0 +1,67 @@
+/* Energy Forecaster: "night grid".
+   Deep night ground, amber for energy flowing, cyan for a finished forecast.
+   One family, Archivo: wide for headlines, narrow for data labels, normal for reading.
+   All sizes in rem so "Larger text" in Settings scales the whole app. */
+:root{
+  color-scheme:dark;
+  --bg:#0B1220; --bg2:#0F1A2B; --panel:#131F31; --panel2:#182740; --line:#25374F; --line2:#33496A;
+  --amber:#FFB547; --ember:#FF7A3D; --cyan:#5CE1E6; --ink:#EAF0F6; --mute:#9DAEC2; --danger:#FF7B7B;
+  --r-sm:10px; --r-md:16px; --r-lg:24px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  font-size:16px;
+}
+:root[data-size=large]{font-size:19px}
+*{box-sizing:border-box;min-width:0}
+html,body,#root{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 'Archivo Variable',Archivo,system-ui,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:var(--cyan)}
+img{max-width:100%}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.015em}
+h1{font-size:clamp(2.1rem,4.4vw,3.6rem);line-height:1.03;font-stretch:118%}
+h2{font-size:clamp(1.5rem,2.4vw,2.1rem);line-height:1.1;font-stretch:112%}
+h3{font-size:1.125rem;line-height:1.25;font-stretch:104%}
+p{margin:0}
+.mute{color:var(--mute)}
+.narrow{font-stretch:82%}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- buttons & fields ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.875rem;padding:0 1.25rem;border-radius:999px;border:1px solid transparent;font-family:inherit;font-weight:600;font-size:1rem;line-height:1;text-decoration:none;cursor:pointer;transition:background .2s,border-color .2s,transform .15s var(--ease);white-space:nowrap}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#FFC266,var(--amber));color:#1B1306;box-shadow:0 6px 24px -8px rgba(255,181,71,.55)}
+.btn.primary:hover{background:#FFC97A}
+.btn.ghost{background:transparent;border-color:var(--line2);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--mute)}
+.btn.quiet{background:var(--panel2);color:var(--ink)}
+.btn.danger{background:transparent;border-color:#7A3A3A;color:var(--danger)}
+.btn.big{min-height:3.25rem;padding:0 1.6rem;font-size:1.0625rem}
+.btn.block{width:100%}
+.field{display:grid;gap:.4rem}
+.field>span{font-size:.9375rem;font-weight:600}
+.field small{color:var(--mute);font-size:.875rem}
+input,select,textarea{font:inherit;font-size:1rem;color:var(--ink);background:#0A1424;border:1px solid var(--line2);border-radius:var(--r-sm);min-height:3rem;padding:.7rem .9rem;width:100%;transition:border-color .2s,box-shadow .2s}
+textarea{min-height:6rem;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(92,225,230,.18)}
+input[type=checkbox]{width:1.25rem;height:1.25rem;min-height:0;accent-color:var(--amber)}
+input[type=range]{padding:0;min-height:2rem;accent-color:var(--amber);background:none;border:0}
+.err{color:var(--danger);font-size:.9375rem}
+.notice{display:flex;gap:.75rem;align-items:flex-start;background:rgba(255,181,71,.07);border:1px solid rgba(255,181,71,.28);border-radius:var(--r-sm);padding:.8rem 1rem;font-size:.9375rem}
+.notice.info{background:rgba(92,225,230,.06);border-color:rgba(92,225,230,.25)}
+.notice svg{flex:none;margin-top:.15rem}
+.badge{display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem;font-weight:600;font-stretch:88%;padding:.2rem .6rem;border-radius:999px;background:var(--panel2);color:var(--mute);white-space:nowrap}
+.badge.amber{background:rgba(255,181,71,.14);color:var(--amber)}
+.badge.cyan{background:rgba(92,225,230,.13);color:var(--cyan)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:1.25rem}
+
+/* ---------- page entrance: one orchestrated rise per page ---------- */
+.rise>*{animation:rise .6s var(--ease) both}
+.rise>*:nth-child(2){animation-delay:.06s}.rise>*:nth-child(3){animation-delay:.12s}.rise>*:nth-child(4){animation-delay:.18s}.rise>*:nth-child(n+5){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+:root[data-motion=calm] *,:root[data-motion=calm] *::before,:root[data-motion=calm] *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:calc(5.5rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);color:var(--ink);padding:.8rem 1.2rem;border-radius:999px;z-index:50;animation:rise .3s var(--ease);box-shadow:0 10px 40px -10px #000}
+@media(min-width:900px){.toast{bottom:2rem}}

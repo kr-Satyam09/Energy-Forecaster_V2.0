@@ -15,7 +15,8 @@ GOOGLE = dict(google_client_id="test-client-id.apps.googleusercontent.com", goog
 
 @pytest.fixture
 def gclient(app_factory, monkeypatch):
-    claims = {"sub": "google-123", "email": "victim@example.com", "email_verified": True, "name": "Victim"}
+    claims = {"sub": "google-123", "email": "victim@example.com", "email_verified": True, "name": "Victim",
+              "picture": "https://lh3.googleusercontent.com/a/photo123"}
 
     def fake_verify(settings, raw, nonce):
         assert raw == "fake-id-token"
@@ -51,6 +52,17 @@ def test_successful_sign_in_creates_verified_user(gclient):
     assert r.status_code == 302 and r.headers["location"] == "/forecast"
     me = gclient.get("/api/auth/me").json()
     assert me["email"] == "victim@example.com" and me["has_google"] and not me["has_password"]
+
+
+def test_google_photo_is_used_and_other_hosts_are_ignored(gclient):
+    sign_in(gclient)
+    av = gclient.get("/api/auth/me").json()["avatar"]
+    assert av["source"] == "google" and av["url"] == "https://lh3.googleusercontent.com/a/photo123"
+    gclient.cookies.clear()
+    gclient.claims["picture"] = "https://evil.example/tracker.png"
+    sign_in(gclient)
+    av = gclient.get("/api/auth/me").json()["avatar"]
+    assert av["url"] is None and av["source"] == "generated"
 
 
 def test_wrong_state_is_rejected(gclient):

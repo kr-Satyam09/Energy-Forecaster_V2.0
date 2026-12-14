@@ -111,6 +111,35 @@ class Predictor:
                      f"({self.n_buildings[category]}) or a high typical error.")
         return w
 
+    def plan(self, category, sqm, year_built, year_weather) -> dict:
+        """Yearly estimate for a planned building: typical level x last year's daily weather."""
+        if category not in self.categories:
+            raise ValueError("unknown category")
+        shape = np.exp(self._shape(category, sqm, year_built, year_weather))
+        lv = self.level[category]
+        days = pd.DataFrame({"month": pd.to_datetime(pd.Series(year_weather.index)).dt.month.to_numpy(),
+                             "mid": shape * sqm * np.exp(lv["0.5"]),
+                             "low": shape * sqm * np.exp(lv["0.1"]),
+                             "high": shape * sqm * np.exp(lv["0.9"]),
+                             "temp": year_weather["temp_mean"].to_numpy()})
+        m = days.groupby("month").agg(mid=("mid", "sum"), low=("low", "sum"), high=("high", "sum"),
+                                      temp=("temp", "mean")).reindex(range(1, 13))
+        months = [{"month": int(i), "kwh": round(float(r.mid)), "low": round(float(r.low)),
+                   "high": round(float(r.high)), "temp_mean": round(float(r.temp), 1)} for i, r in m.iterrows()]
+        total = float(days["mid"].sum())
+        warnings = self._warnings(category, sqm, year_built, year_weather)
+        warnings.append("This is a typical range for a new building of this type and size. Real buildings of the "
+                        "same type differ a lot, so plan for the whole range, not only the middle figure.")
+        return {
+            "model_version": self.version, "category": category, "mode": "plan",
+            "confidence": self.confidence(category), "months": months,
+            "total_kwh": round(total), "total_low": round(float(days["low"].sum())),
+            "total_high": round(float(days["high"].sum())),
+            "kwh_per_m2_year": round(total / sqm, 1),
+            "weather_period": [str(year_weather.index[0]), str(year_weather.index[-1])],
+            "warnings": warnings,
+        }
+
     def forecast(self, category, sqm, year_built, weather, bill_kwh=None, bill_weather=None) -> dict:
         if category not in self.categories:
             raise ValueError("unknown category")

@@ -73,5 +73,12 @@ def forecast_body(**kw):
     return body
 
 
+def plan_body(**kw):
+    body = {"category": "Retail & food", "floor_area_m2": 2500,
+            "location": {"lat": 30.3165, "lon": 78.0322, "label": "Dehradun, India"}}
+    body.update(kw)
+    return body
+
+
 def today():
     return dt.datetime.now(dt.timezone.utc).date()

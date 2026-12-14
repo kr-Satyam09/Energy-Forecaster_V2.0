@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app import weather as W
 from app.models import Forecast
-from conftest import fake_weather, forecast_body, register, today, with_csrf
+from conftest import fake_weather, forecast_body, plan_body, register, today, with_csrf
 
 
 def test_meta_lists_categories_and_attribution(client):
@@ -18,18 +18,47 @@ def test_meta_lists_categories_and_attribution(client):
     assert "Open-Meteo" in m["weather_attribution"]
 
 
-def test_anonymous_typical_forecast(client):
+def test_forecast_requires_sign_in(client):
     with_csrf(client)
+    assert client.post("/api/forecast", json=forecast_body()).status_code == 401
+    assert client.post("/api/plan", json=plan_body()).status_code == 401
+
+
+def test_typical_forecast(client):
+    register(client)
     r = client.post("/api/forecast", json=forecast_body())
     assert r.status_code == 200, r.text
     out = r.json()
-    assert out["mode"] == "typical" and len(out["days"]) == 7 and out["forecast_id"] is None
+    assert out["mode"] == "typical" and len(out["days"]) == 7 and out["forecast_id"]
     assert all(d["low"] < d["kwh"] < d["high"] for d in out["days"])
     assert any("No bill" in w for w in out["warnings"])
     with client.app.state.SessionLocal() as s:
         row = s.scalar(select(Forecast))
-    assert row.user_id is None and row.location_label is None
-    assert row.lat == round(30.3165, 1)                       # anonymous location stored coarsely
+    assert row.kind == "forecast" and row.location_label == "Dehradun, India"
+
+
+def test_plan_gives_twelve_months_and_a_range(client, monkeypatch):
+    calls = []
+    def year(lat, lon, timeout=15.0):
+        calls.append(1)
+        end = today() - dt.timedelta(days=7)
+        return fake_weather()(lat, lon, end - dt.timedelta(days=364), end)
+    monkeypatch.setattr(W, "last_year_weather", year)
+    register(client)
+    r = client.post("/api/plan", json=plan_body())
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["mode"] == "plan" and len(out["months"]) == 12 and calls
+    assert out["total_low"] < out["total_kwh"] < out["total_high"]
+    assert abs(sum(m["kwh"] for m in out["months"]) - out["total_kwh"]) <= 12
+    assert out["kwh_per_m2_year"] == pytest.approx(out["total_kwh"] / 2500, rel=0.01)
+    hist = client.get("/api/forecasts").json()["items"]
+    assert hist[0]["kind"] == "plan" and hist[0]["days"] == 365
+
+
+def test_plan_rejects_a_bill(client):
+    register(client)
+    assert client.post("/api/plan", json=plan_body(bill={"kwh": 5})).status_code == 422
 
 
 def test_bill_mode_reproduces_the_bill(client):
@@ -43,7 +72,7 @@ def test_bill_mode_reproduces_the_bill(client):
 
 
 def test_bill_mode_via_api(client):
-    with_csrf(client)
+    register(client)
     bill = {"kwh": 30000, "start_date": str(today() - dt.timedelta(days=40)),
             "end_date": str(today() - dt.timedelta(days=11))}
     r = client.post("/api/forecast", json=forecast_body(bill=bill))
@@ -58,7 +87,7 @@ def test_bill_mode_via_api(client):
 
 
 def test_unusual_bill_is_flagged(client):
-    with_csrf(client)
+    register(client)
     bill = {"kwh": 5, "start_date": str(today() - dt.timedelta(days=40)),
             "end_date": str(today() - dt.timedelta(days=11))}
     out = client.post("/api/forecast", json=forecast_body(bill=bill)).json()
@@ -75,7 +104,7 @@ def test_unusual_bill_is_flagged(client):
     {"is_admin": True},                                  # unknown fields are refused
 ])
 def test_invalid_inputs_rejected(client, change):
-    with_csrf(client)
+    register(client)
     assert client.post("/api/forecast", json=forecast_body(**change)).status_code == 422
 
 
@@ -86,7 +115,7 @@ def test_invalid_inputs_rejected(client, change):
     {"kwh": -5, "start_date": str(today() - dt.timedelta(days=40)), "end_date": str(today() - dt.timedelta(days=11))},
 ])
 def test_invalid_bill_rejected(client, bill):
-    with_csrf(client)
+    register(client)
     assert client.post("/api/forecast", json=forecast_body(bill=bill)).status_code == 422
 
 
@@ -94,20 +123,20 @@ def test_weather_outage_gives_clean_error(client, monkeypatch):
     def down(*a, **k):
         raise W.WeatherError("down")
     monkeypatch.setattr(W, "daily_weather", down)
-    with_csrf(client)
+    register(client)
     r = client.post("/api/forecast", json=forecast_body())
     assert r.status_code == 502 and "Weather" in r.json()["detail"]
 
 
 def test_hot_weather_outside_training_range_warns(client, monkeypatch):
     monkeypatch.setattr(W, "daily_weather", fake_weather(temp=42))
-    with_csrf(client)
+    register(client)
     out = client.post("/api/forecast", json=forecast_body()).json()
     assert any("above the training data" in w for w in out["warnings"])
 
 
 def test_low_confidence_category_warns(client):
-    with_csrf(client)
+    register(client)
     out = client.post("/api/forecast", json=forecast_body(category="Retail & food")).json()
     assert out["confidence"] == "low" and any("Low confidence" in w for w in out["warnings"])
 

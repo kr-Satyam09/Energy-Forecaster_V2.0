@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -12,6 +13,7 @@ from ..models import Feedback, Forecast, Session, User
 from ..security import cookie_name, require_user
 
 router = APIRouter(prefix="/api", tags=["account"])
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class FeedbackIn(BaseModel):
@@ -52,8 +54,9 @@ def export_my_data(db: DB = Depends(get_db), user: User = Depends(require_user))
     fb = db.scalars(select(Feedback).where(Feedback.user_id == user.id)).all()
     return {
         "account": {"email": user.email, "display_name": user.display_name, "created_at": user.created_at.isoformat(),
+                    "avatar_source": user.avatar_source, "avatar_seed": user.avatar_seed, "avatar_url": user.avatar_url,
                     "sign_in_methods": [m for m, on in (("password", user.password_hash), ("google", user.google_sub)) if on]},
-        "forecasts": [{"id": f.id, "created_at": f.created_at.isoformat(), "category": f.category,
+        "forecasts": [{"id": f.id, "kind": f.kind, "created_at": f.created_at.isoformat(), "category": f.category,
                        "floor_area_m2": f.floor_area_m2, "location": f.location_label, "lat": f.lat, "lon": f.lon,
                        "start_date": f.start_date.isoformat(), "days": f.days, "result": f.result} for f in forecasts],
         "feedback": [{"id": x.id, "created_at": x.created_at.isoformat(), "forecast_id": x.forecast_id,
@@ -61,6 +64,29 @@ def export_my_data(db: DB = Depends(get_db), user: User = Depends(require_user))
                       "actual_date": x.actual_date.isoformat() if x.actual_date else None,
                       "comment": x.comment, "allow_training": x.allow_training} for x in fb],
     }
+
+
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    display_name: str | None = Field(None, max_length=80)
+    avatar_source: Literal["generated", "google"] | None = None
+    avatar_seed: int | None = Field(None, ge=0, le=11)
+
+
+@router.patch("/account/profile")
+@limiter.limit("20/minute")
+def update_profile(request: Request, body: ProfileIn, db: DB = Depends(get_db), user: User = Depends(require_user)):
+    from .auth import public_user
+    if body.display_name is not None:
+        user.display_name = _CTRL.sub("", body.display_name).strip() or None
+    if body.avatar_source == "google" and not user.avatar_url:
+        raise HTTPException(422, "No Google photo on this account. Sign in with Google to use it.")
+    if body.avatar_source:
+        user.avatar_source = body.avatar_source
+    if body.avatar_seed is not None:
+        user.avatar_seed = body.avatar_seed
+    db.commit()
+    return public_user(user)
 
 
 class DeleteIn(BaseModel):

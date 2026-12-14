@@ -10,7 +10,8 @@ public buildings, shops and more.
 ## Repository layout
 
 ```
-backend/        FastAPI server: sign-in (email + Google), forecasts, feedback, account
+backend/        FastAPI server: sign-in (email + Google), forecasts, yearly plans, feedback, account
+frontend/       React website (Vite): landing, sign-in, app with forecast, plan, history, profile
 ml/
   nonresidential/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
 models/         the deployed model file (other model files stay local)
@@ -45,14 +46,30 @@ the processed file is produced.
 - Every push runs a gitleaks secret scan, the backend tests and a dependency audit.
 - Full checklist: [`docs/security.md`](docs/security.md).
 
-## Run the backend locally
+## Run it locally
+
+Two terminals, both from the repo folder with `.venv` active.
+
+**Terminal 1, the API:**
+```
+cd backend
+python run_dev.py             # http://127.0.0.1:8000/docs
+```
+
+**Terminal 2, the website:**
+```
+cd frontend
+npm install                   # first time only
+npm run dev                   # open http://localhost:5173
+```
+
+## Backend setup and tests
 
 ```
 cd backend
 pip install -r requirements-dev.txt
 copy .env.example .env        # then put a long random SECRET_KEY in .env
 python -m pytest              # run the tests
-python run_dev.py             # API at http://127.0.0.1:8000/docs
 ```
 
 Weather and place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0).

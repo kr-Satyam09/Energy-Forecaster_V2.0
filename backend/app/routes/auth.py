@@ -1,5 +1,6 @@
 import hmac
 import logging
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -34,8 +35,21 @@ class LoginIn(BaseModel):
 def public_user(u: User | None):
     if not u:
         return None
+    use_google = u.avatar_source == "google" and bool(u.avatar_url)
     return {"email": u.email, "display_name": u.display_name, "role": u.role,
-            "has_password": u.password_hash is not None, "has_google": u.google_sub is not None}
+            "has_password": u.password_hash is not None, "has_google": u.google_sub is not None,
+            "avatar": {"source": "google" if use_google else "generated", "seed": u.avatar_seed,
+                       "url": u.avatar_url if use_google else None,
+                       "google_available": bool(u.avatar_url)}}
+
+
+GOOGLE_PHOTO_PREFIX = "https://lh3.googleusercontent.com/"
+
+
+def _google_photo(claims) -> str | None:
+    # Only Google's own image host is accepted, so the site never loads images from elsewhere.
+    pic = str(claims.get("picture") or "")
+    return pic[:500] if pic.startswith(GOOGLE_PHOTO_PREFIX) else None
 
 
 def _apply_admin(u: User, settings):
@@ -64,7 +78,7 @@ def register(request: Request, body: RegisterIn, response: Response, db: DB = De
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, "That email is already registered. Try signing in.")
     u = User(email=email, password_hash=hash_password(body.password),
-             display_name=(body.display_name or "").strip() or None)
+             display_name=(body.display_name or "").strip() or None, avatar_seed=secrets.randbelow(12))
     db.add(u)
     db.commit()
     start_session(db, response, u, s)
@@ -142,12 +156,13 @@ def google_callback(request: Request, code: str | None = None, state: str | None
             u.password_hash = None
             db.execute(delete(Session).where(Session.user_id == u.id))
         if not u:
-            u = User(email=email)
+            u = User(email=email, avatar_seed=secrets.randbelow(12), avatar_source="google")
             db.add(u)
         u.google_sub = sub
     u.email_verified = True
     if not u.display_name and claims.get("name"):
         u.display_name = str(claims["name"])[:80]
+    u.avatar_url = _google_photo(claims)
     _apply_admin(u, s)
     db.commit()
 

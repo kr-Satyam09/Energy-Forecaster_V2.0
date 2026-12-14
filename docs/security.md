@@ -15,8 +15,8 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 | 8 | Privilege escalation | Done, tested | Role is never accepted from input. Admin requires a listed email that Google has verified |
 | 9 | Auth / OTP bypass | Done, tested | Argon2 password hashes, rate-limited login, the same error for wrong email and wrong password. No OTP used |
 | 10 | Prompt injection | Not applicable | No AI/LLM features |
-| 11 | XSS | Partly | API returns JSON only, with CSP `default-src 'none'`. Frontend CSP comes in the frontend step |
-| 12 | Malicious file upload | Not applicable | No uploads |
+| 11 | XSS | Done, tested | React escapes all text. No `dangerouslySetInnerHTML`. Website CSP: scripts, styles and fonts only from our own origin, images only from us and Google profile photos. API sends `default-src 'none'` |
+| 12 | Malicious file upload | Not applicable | No uploads. Profile pictures are the Google photo (Google's image host only) or a built-in generated design |
 | 13 | Environment variable exposure | Done | `.env` gitignored, only `.env.example` committed, gitleaks in CI |
 | 14 | SQL injection | Done | SQLAlchemy ORM with bound parameters only. No raw SQL strings |
 | 15 | JWT vulnerabilities | Not applicable | No JWTs. Sessions are random tokens stored hashed in the database |
@@ -28,7 +28,7 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 | 21 | SSRF | Done | The server only calls fixed Google and Open-Meteo URLs. User input is never turned into a URL |
 | 22 | Insecure sessions | Done, tested | HttpOnly, Secure, SameSite cookies with the `__Host-` prefix in production. New token on every login. Logout deletes the session on the server |
 | 23 | OAuth / SSO | Done, tested | Authorization code + PKCE (S256) + state + nonce. ID token signature/audience/issuer/expiry verified. No open redirect. Pre-account-takeover blocked |
-| 24 | Prototype pollution | Frontend step | Applies to JavaScript, which comes later |
+| 24 | Prototype pollution | Done | The frontend never deep-merges server or user data into objects. Only fixed keys are read from responses |
 | 25 | ReDoS | Done | One simple regex (control characters), with input length capped before it runs |
 | 26 | WebSocket hijacking | Not applicable | No WebSockets |
 | 27 | Template injection | Not applicable | No server-side templates |
@@ -39,8 +39,9 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 ## Data we store
 
 - **Account:** email, optional display name, password hash (local accounts), Google user ID (Google accounts).
-- **Forecasts:** inputs and results. Signed-in users' locations are stored to ~100 m so their history is useful.
-  Anonymous forecasts are stored without a place name, and the location is rounded to ~11 km.
+- **Forecasts and plans:** inputs and results, so users can see their history. Sign-in is required.
+  Locations are rounded to about 100 m.
+- **Profile picture:** a link to the Google photo (only `lh3.googleusercontent.com` is accepted), or the number of a built-in design.
 - **Feedback:** rating, actual kWh, comment. Used for training only if the user ticks the opt-in box.
 - Users can download all their data (`GET /api/account/export`) and delete their account with everything in it (`DELETE /api/account`).
 

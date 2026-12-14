@@ -16,6 +16,8 @@ import pandas as pd
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"   # past weather, for yearly plans
+ARCHIVE_LAG_DAYS = 7    # the archive is a few days behind real time
 ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"
 
 MAX_PAST_DAYS = 92      # Open-Meteo forecast API: past_days up to 92
@@ -55,12 +57,15 @@ def _get(url: str, params: dict, timeout: float) -> dict:
     return r.json()
 
 
-def daily_weather(lat: float, lon: float, start: dt.date, end: dt.date, timeout: float = 8.0) -> pd.DataFrame:
+def daily_weather(lat: float, lon: float, start: dt.date, end: dt.date, timeout: float = 8.0,
+                  url: str = FORECAST_URL) -> pd.DataFrame:
     """Daily temp_mean/min/max and dew_mean (deg C) for start..end inclusive, in local time."""
-    key = ("w", round(lat, 2), round(lon, 2), start.isoformat(), end.isoformat())
+    if url not in (FORECAST_URL, ARCHIVE_URL):          # only our two fixed weather hosts
+        raise ValueError("unknown weather URL")
+    key = ("w", url, round(lat, 2), round(lon, 2), start.isoformat(), end.isoformat())
 
     def fetch():
-        data = _get(FORECAST_URL, {
+        data = _get(url, {
             "latitude": round(lat, 4), "longitude": round(lon, 4),
             "hourly": "temperature_2m,dew_point_2m", "timezone": "auto",
             "start_date": start.isoformat(), "end_date": end.isoformat(),
@@ -84,6 +89,12 @@ def daily_weather(lat: float, lon: float, start: dt.date, end: dt.date, timeout:
     if out["temp_mean"].isna().any():
         raise WeatherError("weather data incomplete for the requested dates")
     return out
+
+
+def last_year_weather(lat: float, lon: float, timeout: float = 15.0) -> pd.DataFrame:
+    """The most recent 365 days of observed daily weather: a realistic year for planning."""
+    end = dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=ARCHIVE_LAG_DAYS)
+    return daily_weather(lat, lon, end - dt.timedelta(days=364), end, timeout, url=ARCHIVE_URL)
 
 
 def geocode(query: str, timeout: float = 8.0) -> list[dict]:

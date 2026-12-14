@@ -46,6 +46,12 @@ def test_security_headers(client):
     assert "default-src 'none'" in h["content-security-policy"]
 
 
+def test_website_csp_allows_only_own_files_and_google_photos(client):
+    h = client.get("/some-page").headers
+    assert "script-src 'self'" in h["content-security-policy"]
+    assert "lh3.googleusercontent.com" in h["content-security-policy"]
+
+
 def test_validation_errors_do_not_echo_input(client):
     with_csrf(client)
     secret_like = "SUPER-SECRET-VALUE-123"

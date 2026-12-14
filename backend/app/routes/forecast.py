@@ -10,7 +10,7 @@ from .. import weather as W
 from ..db import get_db
 from ..limiter import limiter
 from ..models import Forecast, User
-from ..security import current_user, require_user
+from ..security import require_user
 
 router = APIRouter(prefix="/api", tags=["forecast"])
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
@@ -79,6 +79,7 @@ class ForecastIn(BaseModel):
 def meta(request: Request):
     m = request.app.state.predictor.meta()
     m["weather_attribution"] = W.ATTRIBUTION
+    m["google_sign_in"] = request.app.state.settings.google_enabled
     m["limits"] = {"max_days": 14, "max_ahead_days": W.MAX_AHEAD_DAYS, "bill_max_past_days": W.MAX_PAST_DAYS}
     return m
 
@@ -92,15 +93,27 @@ def geocode(request: Request, q: str = Query(min_length=2, max_length=80)):
         raise HTTPException(502, "Place search is unavailable right now. Please try again shortly.")
 
 
-@router.post("/forecast")
-@limiter.limit("20/minute")
-def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db),
-             user: User | None = Depends(current_user)):
-    pred = request.app.state.predictor
-    s = request.app.state.settings
-    if body.category not in pred.categories:
+def _check_category(pred, category):
+    if category not in pred.categories:
         raise HTTPException(422, f"Unknown building type. Choose one of: {', '.join(pred.categories)}.")
 
+
+def _save(db, user, kind, body, start, days, result) -> int:
+    loc = body.location
+    row = Forecast(user_id=user.id, kind=kind, model_version=result["model_version"], category=body.category,
+                   floor_area_m2=body.floor_area_m2, location_label=loc.label or None,
+                   lat=round(loc.lat, 3), lon=round(loc.lon, 3), start_date=start, days=days,
+                   used_bill=getattr(body, "bill", None) is not None, total_kwh=result["total_kwh"], result=result)
+    db.add(row)
+    db.commit()
+    return row.id
+
+
+@router.post("/forecast")
+@limiter.limit("20/minute")
+def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db), user: User = Depends(require_user)):
+    pred, s = request.app.state.predictor, request.app.state.settings
+    _check_category(pred, body.category)
     loc, end = body.location, body.start_date + dt.timedelta(days=body.days - 1)
     try:
         weather = W.daily_weather(loc.lat, loc.lon, body.start_date, end, s.weather_timeout_s)
@@ -108,22 +121,36 @@ def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db),
                                         s.weather_timeout_s) if body.bill else None)
     except W.WeatherError:
         raise HTTPException(502, "Weather data is unavailable right now. Please try again shortly.")
-
     result = pred.forecast(body.category, body.floor_area_m2, body.year_built, weather,
                            body.bill.kwh if body.bill else None, bill_weather)
     result["weather_attribution"] = W.ATTRIBUTION
+    result["location"] = body.location.label
+    result["forecast_id"] = _save(db, user, "forecast", body, body.start_date, body.days, result)
+    return result
 
-    # Signed-in users keep exact location in their own history; anonymous ones are stored coarsely.
-    digits = 3 if user else 1
-    row = Forecast(user_id=user.id if user else None, model_version=result["model_version"],
-                   category=body.category, floor_area_m2=body.floor_area_m2,
-                   location_label=loc.label if user else None,
-                   lat=round(loc.lat, digits), lon=round(loc.lon, digits),
-                   start_date=body.start_date, days=body.days, used_bill=body.bill is not None,
-                   total_kwh=result["total_kwh"], result=result)
-    db.add(row)
-    db.commit()
-    result["forecast_id"] = row.id if user else None
+
+class PlanIn(BaseModel):
+    """A building that does not exist yet: no bill, no dates, a yearly estimate."""
+    model_config = ConfigDict(extra="forbid")
+    category: str = Field(max_length=40)
+    floor_area_m2: float = Field(ge=10, le=500_000)
+    year_built: int | None = Field(None, ge=1800, le=2100)
+    location: LocationIn
+
+
+@router.post("/plan")
+@limiter.limit("10/minute")
+def plan(request: Request, body: PlanIn, db: DB = Depends(get_db), user: User = Depends(require_user)):
+    pred, s = request.app.state.predictor, request.app.state.settings
+    _check_category(pred, body.category)
+    try:
+        year = W.last_year_weather(body.location.lat, body.location.lon, max(s.weather_timeout_s, 15.0))
+    except W.WeatherError:
+        raise HTTPException(502, "Weather data is unavailable right now. Please try again shortly.")
+    result = pred.plan(body.category, body.floor_area_m2, body.year_built, year)
+    result["weather_attribution"] = W.ATTRIBUTION
+    result["location"] = body.location.label
+    result["forecast_id"] = _save(db, user, "plan", body, year.index[0], 365, result)
     return result
 
 
@@ -134,7 +161,7 @@ def my_forecasts(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge
     rows = db.scalars(q.order_by(Forecast.id.desc()).limit(limit).offset(offset)).all()
     total = db.scalar(select(func.count()).select_from(q.subquery()))
     return {"total": total, "items": [{
-        "id": r.id, "created_at": r.created_at.isoformat(), "category": r.category,
+        "id": r.id, "kind": r.kind, "created_at": r.created_at.isoformat(), "category": r.category,
         "floor_area_m2": r.floor_area_m2, "location": r.location_label, "start_date": r.start_date.isoformat(),
         "days": r.days, "used_bill": r.used_bill, "total_kwh": r.total_kwh,
     } for r in rows]}
@@ -145,5 +172,5 @@ def one_forecast(forecast_id: int, db: DB = Depends(get_db), user: User = Depend
     r = db.get(Forecast, forecast_id)
     if not r or r.user_id != user.id:      # 404 either way: don't reveal that someone else's exists
         raise HTTPException(404, "Forecast not found.")
-    return {**r.result, "forecast_id": r.id, "created_at": r.created_at.isoformat(),
+    return {**r.result, "forecast_id": r.id, "kind": r.kind, "created_at": r.created_at.isoformat(),
             "location": r.location_label, "floor_area_m2": r.floor_area_m2}

@@ -1,0 +1,53 @@
+import React, { useState } from 'react'
+import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
+import { Avatar, GeneratedAvatar, Icon, useToast } from '../components/ui.jsx'
+
+export default function Profile() {
+  const { user, setUser } = useAuth()
+  const [name, setName] = useState(user.display_name || '')
+  const [source, setSource] = useState(user.avatar.source)
+  const [seed, setSeed] = useState(user.avatar.seed)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [toast, show] = useToast()
+  const preview = { ...user, display_name: name, avatar: { ...user.avatar, source, seed, url: source === 'google' ? (user.avatar.url || null) : null } }
+  const googleUrlKnown = user.avatar.google_available
+
+  async function save(e) {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try { setUser(await api('/api/account/profile', { method: 'PATCH', body: { display_name: name, avatar_source: source, avatar_seed: seed } })); show('Profile saved') }
+    catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  return (
+    <form className="page rise" onSubmit={save}>
+      <div className="page-head"><h1 className="page-title">Profile</h1></div>
+      <div className="card profile-top">
+        <Avatar user={preview} size={96} />
+        <div><h2>{name || user.email.split('@')[0]}</h2><p className="mute">{user.email}</p>
+          <p className="mute small">Signed in with {[user.has_google && 'Google', user.has_password && 'email and password'].filter(Boolean).join(' and ')}</p></div>
+      </div>
+      <div className="card">
+        <label className="field"><span>Display name</span><input id="dname" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
+      </div>
+      <div className="card">
+        <h3>Profile picture</h3>
+        {googleUrlKnown ? (
+          <div className="switch" role="group" aria-label="Picture source" style={{ margin: '.8rem 0' }}>
+            <button type="button" aria-pressed={source === 'google'} onClick={() => setSource('google')}>Google photo</button>
+            <button type="button" aria-pressed={source === 'generated'} onClick={() => setSource('generated')}>Choose a design</button>
+          </div>
+        ) : <p className="mute small" style={{ margin: '.4rem 0 .8rem' }}>Sign in with Google to use your Google photo, or pick a design below.</p>}
+        {source === 'generated' && <div className="avgrid" role="radiogroup" aria-label="Avatar designs">
+          {Array.from({ length: 12 }, (_, i) => (
+            <button type="button" key={i} role="radio" aria-checked={seed === i} aria-label={`Design ${i + 1}`} className="avpick" onClick={() => setSeed(i)}>
+              <GeneratedAvatar seed={i} name={name || user.email} size={56} />{seed === i && <span className="avcheck"><Icon name="check" size={14} /></span>}
+            </button>))}
+        </div>}
+      </div>
+      {err && <p className="err">{err}</p>}
+      <div><button className="btn primary big" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+      {toast}
+    </form>
+  )
+}

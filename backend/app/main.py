@@ -24,6 +24,10 @@ from .security import csrf_ok
 log = logging.getLogger("app")
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 MAX_BODY_BYTES = 64 * 1024
+# The website: only our own files, plus Google profile photos. No inline scripts, no other hosts.
+WEB_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; "
+           "img-src 'self' data: https://lh3.googleusercontent.com; object-src 'none'; base-uri 'self'; "
+           "form-action 'self'; frame-ancestors 'none'")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"   # built frontend, added in the frontend step
 
 
@@ -83,6 +87,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if path.startswith("/api"):
             h["Cache-Control"] = "no-store"
             h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        else:
+            h["Content-Security-Policy"] = WEB_CSP
         return response
 
     @app.get("/api/health")

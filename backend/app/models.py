@@ -19,6 +19,9 @@ class User(Base):
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)    # Google's stable user id
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)       # True only via Google
     role: Mapped[str] = mapped_column(String(10), default="user")              # set by server only
+    avatar_url: Mapped[str | None] = mapped_column(String(500))               # Google photo (googleusercontent only)
+    avatar_source: Mapped[str] = mapped_column(String(10), default="generated")  # "generated" | "google"
+    avatar_seed: Mapped[int] = mapped_column(Integer, default=0)               # which generated avatar (0-11)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -36,6 +39,7 @@ class Forecast(Base):
     __tablename__ = "forecasts"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="forecast")         # "forecast" | "plan"
     model_version: Mapped[str] = mapped_column(String(40))
     category: Mapped[str] = mapped_column(String(40), index=True)
     floor_area_m2: Mapped[float] = mapped_column(Float)

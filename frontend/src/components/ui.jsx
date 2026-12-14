@@ -1,0 +1,192 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { api, fmt } from '../api.js'
+import { motionOK } from '../prefs.js'
+
+/* ---------- icons (simple strokes, 24px grid) ---------- */
+const P = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  plan: 'M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16',
+  clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+  user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  pin: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  info: 'M12 16v-4M12 8h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
+  back: 'M15 18l-6-6 6-6',
+  check: 'M20 6L9 17l-5-5',
+  eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+}
+export function Icon({ name, size = 20, fill = false }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'}
+      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={P[name]} /></svg>
+  )
+}
+
+export function Logo({ size = 28 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="7" cy="16" r="3.5" fill="#FFB547" />
+      <path d="M10 16c6 0 6-8 12-8" stroke="#33496A" strokeWidth="2.2" fill="none" />
+      <path d="M10 16c6 0 6 8 12 8" stroke="#FFB547" strokeWidth="2.2" fill="none" />
+      <circle cx="24.5" cy="8" r="2.6" fill="#33496A" /><circle cx="24.5" cy="24" r="3.5" fill="#5CE1E6" />
+    </svg>
+  )
+}
+
+/* ---------- generated avatars: 12 designs, no uploads ---------- */
+const PALETTES = [['#FFB547', '#FF7A3D'], ['#5CE1E6', '#2E8FD8'], ['#B79CFF', '#6C5CE7'], ['#FF8FA3', '#E2557A'],
+  ['#9BE15D', '#3FA34D'], ['#FFD86B', '#E8A33D'], ['#6EE7F9', '#5B8DEF'], ['#F7A072', '#C8553D'],
+  ['#A0E7E5', '#4AA3A2'], ['#FFC6FF', '#BD7BE8'], ['#C3F584', '#6BAA75'], ['#FFE3A3', '#F4A259']]
+export function GeneratedAvatar({ seed = 0, name = '', size = 40 }) {
+  const [a, b] = PALETTES[seed % 12], id = `av${seed}-${size}`
+  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?'
+  const motif = seed % 3
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="Avatar">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>
+      <circle cx="20" cy="20" r="20" fill={`url(#${id})`} />
+      {motif === 0 && <path d="M2 26c6-6 10 6 18 0s12 6 18 0" stroke="rgba(11,18,32,.25)" strokeWidth="3" fill="none" />}
+      {motif === 1 && <circle cx="31" cy="9" r="9" fill="rgba(255,255,255,.22)" />}
+      {motif === 2 && <path d="M0 30L40 10v30H0z" fill="rgba(11,18,32,.16)" />}
+      <text x="20" y="26.5" textAnchor="middle" fontSize="17" fontWeight="700" fill="#0B1220" fontFamily="Archivo Variable, sans-serif">{initial}</text>
+    </svg>
+  )
+}
+export function Avatar({ user, size = 40 }) {
+  const av = user?.avatar
+  const [broken, setBroken] = useState(false)
+  if (av?.source === 'google' && av.url && !broken)
+    return <img src={av.url} width={size} height={size} alt="Profile photo" referrerPolicy="no-referrer"
+      style={{ borderRadius: '50%', objectFit: 'cover', display: 'block' }} onError={() => setBroken(true)} />
+  return <GeneratedAvatar seed={av?.seed ?? 0} name={user?.display_name || user?.email} size={size} />
+}
+
+/* ---------- numbers that count up once ---------- */
+export function CountUp({ value, digits = 0 }) {
+  const [v, setV] = useState(motionOK() ? 0 : value)
+  useEffect(() => {
+    if (!motionOK()) { setV(value); return }
+    let raf, start
+    const step = ts => { start ??= ts; const k = Math.min(1, (ts - start) / 900); setV(value * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{fmt(v, digits)}</>
+}
+
+/* ---------- notices ---------- */
+export function Notices({ items }) {
+  if (!items?.length) return null
+  return <div style={{ display: 'grid', gap: '.6rem' }}>{items.map((w, i) => (
+    <div key={i} className={'notice' + (/^No bill|typical range/.test(w) ? ' info' : '')}>
+      <Icon name={/^No bill|typical range/.test(w) ? 'info' : 'alert'} size={18} /><span>{w}</span>
+    </div>))}</div>
+}
+
+/* ---------- place search (Open-Meteo geocoding through our API) ---------- */
+export function PlaceSearch({ value, onChange }) {
+  const [q, setQ] = useState(value?.label || '')
+  const [res, setRes] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const timer = useRef(0)
+  useEffect(() => {
+    clearTimeout(timer.current)
+    if (q.trim().length < 2 || q === value?.label) { setRes([]); return }
+    timer.current = setTimeout(async () => {
+      setBusy(true); setErr('')
+      try { setRes((await api('/api/geocode?q=' + encodeURIComponent(q.trim()))).results) }
+      catch (e) { setErr(e.message) }
+      finally { setBusy(false) }
+    }, 350)
+    return () => clearTimeout(timer.current)
+  }, [q, value])
+  const label = r => [r.name, r.admin1, r.country].filter(Boolean).join(', ')
+  return (
+    <div className="place">
+      <label className="field"><span>City or town</span>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Start typing, for example Dehradun" autoComplete="off" id="place" />
+      </label>
+      {busy && <p className="mute" style={{ marginTop: '.5rem' }}>Searching…</p>}
+      {err && <p className="err" style={{ marginTop: '.5rem' }}>{err}</p>}
+      {!!res.length && <ul className="place-list" role="listbox" aria-label="Matching places">{res.map((r, i) => (
+        <li key={i}><button type="button" onClick={() => { const v = { lat: r.lat, lon: r.lon, label: label(r) }; onChange(v); setQ(v.label); setRes([]) }}>
+          <Icon name="pin" size={18} /><span><b>{r.name}</b> <span className="mute">{[r.admin1, r.country].filter(Boolean).join(', ')}</span></span>
+        </button></li>))}</ul>}
+      {!busy && !res.length && q.length >= 2 && q !== value?.label && !err && <p className="mute" style={{ marginTop: '.5rem' }}>No places found yet. Try another spelling.</p>}
+      {value && q === value.label && <p className="badge cyan" style={{ marginTop: '.6rem' }}><Icon name="check" size={14} /> {value.label}</p>}
+    </div>
+  )
+}
+
+/* ---------- daily forecast chart: range band + line, draws itself in ---------- */
+export function DailyChart({ days }) {
+  const box = useRef(null)
+  const [w, setW] = useState(640)
+  const [hover, setHover] = useState(null)
+  useEffect(() => { const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect() }, [])
+  const h = 280, pl = 52, pr = 16, pt = 18, pb = 44
+  const max = Math.max(...days.map(d => d.high)) * 1.08
+  const X = i => pl + (days.length === 1 ? (w - pl - pr) / 2 : i * (w - pl - pr) / (days.length - 1))
+  const Y = v => pt + (1 - v / max) * (h - pt - pb)
+  const hi = days.map((d, i) => `${X(i)},${Y(d.high)}`), lo = days.map((d, i) => `${X(i)},${Y(d.low)}`).reverse()
+  const line = 'M' + days.map((d, i) => `${X(i)},${Y(d.kwh)}`).join(' L')
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(k => max * k)
+  const dname = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' })
+  const dnum = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+  return (
+    <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
+      <svg width={w} height={h} role="img" aria-label="Daily forecast with likely range">
+        <defs><linearGradient id="bandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5CE1E6" stopOpacity=".28" /><stop offset="1" stopColor="#5CE1E6" stopOpacity=".06" /></linearGradient></defs>
+        {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="#25374F" strokeDasharray={i ? '3 5' : ''} />
+          <text x={pl - 8} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t)}</text></g>)}
+        <path d={`M${hi.join(' L')} L${lo.join(' L')}Z`} fill="url(#bandg)" className="grow" />
+        <path d={line} fill="none" stroke="#5CE1E6" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className="draw" />
+        {days.map((d, i) => (
+          <g key={d.date}>
+            <circle cx={X(i)} cy={Y(d.kwh)} r={hover === i ? 6 : 4} fill="#0B1220" stroke="#5CE1E6" strokeWidth="2.5" className="pop" style={{ animationDelay: `${0.5 + i * 0.05}s` }} />
+            {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 22} textAnchor="middle" className="ax">{dname(d.date)}</text>}
+            {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 6} textAnchor="middle" className="ax">{dnum(d.date)}</text>}
+            <rect x={X(i) - 18} y={pt} width="36" height={h - pt - pb} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex="0" aria-label={`${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh, likely ${fmt(d.low)} to ${fmt(d.high)}`} />
+          </g>))}
+        <text x={pl - 8} y={10} textAnchor="end" className="ax">kWh</text>
+      </svg>
+      {hover !== null && (
+        <div className="ctip" style={{ left: Math.min(Math.max(X(hover) - 90, 0), w - 180) }}>
+          <b>{dname(days[hover].date)} {dnum(days[hover].date)}</b>
+          <span>{fmt(days[hover].kwh)} kWh</span>
+          <span className="mute">Likely {fmt(days[hover].low)} to {fmt(days[hover].high)}</span>
+          <span className="mute">{days[hover].temp_min}° to {days[hover].temp_max}°C</span>
+        </div>)}
+    </div>
+  )
+}
+
+/* ---------- monthly bars for a yearly plan ---------- */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export function MonthBars({ months }) {
+  const max = Math.max(...months.map(m => m.high))
+  return (
+    <div className="mbars" role="img" aria-label="Estimated electricity per month with likely range">
+      {months.map((m, i) => (
+        <div key={m.month} className="mbar" title={`${MONTHS[m.month - 1]}: ${fmt(m.kwh)} kWh (likely ${fmt(m.low)} to ${fmt(m.high)})`}>
+          <div className="mtrack">
+            <div className="mrange" style={{ bottom: `${(m.low / max) * 100}%`, height: `${((m.high - m.low) / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />
+            <div className="mfill" style={{ height: `${(m.kwh / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />
+          </div>
+          <span className="mlab">{MONTHS[m.month - 1]}</span>
+          <span className="mval narrow">{fmt(m.kwh / 1000, 1)}k</span>
+        </div>))}
+    </div>
+  )
+}
+
+export function useToast() {
+  const [msg, setMsg] = useState('')
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 2800); return () => clearTimeout(t) }, [msg])
+  return [msg ? <div className="toast" role="status">{msg}</div> : null, setMsg]
+}

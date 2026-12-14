@@ -1,0 +1,90 @@
+import React, { lazy, Suspense } from 'react'
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from './auth.jsx'
+import { Avatar, Icon, Logo } from './components/ui.jsx'
+import './app.css'
+
+import Landing from './pages/Landing.jsx'
+import Auth from './pages/Auth.jsx'
+const Home = lazy(() => import('./pages/Home.jsx'))
+const NewForecast = lazy(() => import('./pages/NewForecast.jsx'))
+const Plan = lazy(() => import('./pages/Plan.jsx'))
+const History = lazy(() => import('./pages/History.jsx'))
+const ForecastView = lazy(() => import('./pages/ForecastView.jsx'))
+const Profile = lazy(() => import('./pages/Profile.jsx'))
+const Settings = lazy(() => import('./pages/Settings.jsx'))
+const Privacy = lazy(() => import('./pages/Privacy.jsx'))
+
+const NAV = [
+  { to: '/app', end: true, icon: 'home', label: 'Home' },
+  { to: '/app/forecast', icon: 'bolt', label: 'Forecast' },
+  { to: '/app/plan', icon: 'plan', label: 'Plan a building' },
+  { to: '/app/history', icon: 'clock', label: 'History' },
+  { to: '/app/profile', icon: 'user', label: 'Profile' },
+]
+
+function Splash() {
+  return <div className="splash" role="status"><Logo size={44} /><span className="mute">Loading…</span></div>
+}
+
+function RequireAuth({ children }) {
+  const { user } = useAuth()
+  const loc = useLocation()
+  if (user === undefined) return <Splash />
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />
+  return children
+}
+
+function AppShell() {
+  const { user, logout } = useAuth()
+  const nav = useNavigate()
+  const name = user.display_name || user.email.split('@')[0]
+  return (
+    <div className="shell">
+      <aside className="side" aria-label="Main">
+        <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
+        <nav>
+          {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end} className="side-link"><Icon name={n.icon} /><span>{n.label}</span></NavLink>)}
+          <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>Settings</span></NavLink>
+        </nav>
+        <div className="side-foot">
+          <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.email}</small></span></NavLink>
+          <button className="side-link as-btn" onClick={async () => { await logout(); nav('/') }}><Icon name="out" /><span>Sign out</span></button>
+        </div>
+      </aside>
+      <header className="topbar">
+        <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
+        <NavLink to="/app/settings" className="iconbtn" aria-label="Settings"><Icon name="gear" /></NavLink>
+        <NavLink to="/app/profile" aria-label="Profile"><Avatar user={user} size={34} /></NavLink>
+      </header>
+      <main className="main" id="main">
+        <Suspense fallback={<Splash />}><Outlet /></Suspense>
+      </main>
+      <nav className="tabbar" aria-label="Main">
+        {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.label === 'Plan a building' ? 'Plan' : n.label}</span></NavLink>)}
+      </nav>
+    </div>
+  )
+}
+
+export default function App() {
+  const { user } = useAuth()
+  return (
+    <Routes>
+      <Route path="/" element={user ? <Navigate to="/app" replace /> : <Landing />} />
+      <Route path="/login" element={<Auth mode="login" />} />
+      <Route path="/register" element={<Auth mode="register" />} />
+      <Route path="/privacy" element={<Suspense fallback={<Splash />}><Privacy /></Suspense>} />
+      <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route index element={<Home />} />
+        <Route path="forecast" element={<NewForecast />} />
+        <Route path="plan" element={<Plan />} />
+        <Route path="history" element={<History />} />
+        <Route path="history/:id" element={<ForecastView />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="settings" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<div className="splash"><h2>Page not found</h2><a className="btn ghost" href="/">Go to the home page</a></div>} />
+    </Routes>
+  )
+}

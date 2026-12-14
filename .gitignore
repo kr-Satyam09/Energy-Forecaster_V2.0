@@ -39,6 +39,8 @@ venv/
 # --- Node / frontend ---
 node_modules/
 dist/
+# built website: created by `npm run build` or the Docker build
+backend/static/
 
 # --- Editors / OS ---
 .vscode/

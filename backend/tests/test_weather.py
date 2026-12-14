@@ -65,3 +65,19 @@ def test_geocode_keeps_only_needed_fields(monkeypatch):
     res = W.geocode("Dehradun")
     assert res == [{"name": "Dehradun", "admin1": "Uttarakhand", "country": "India", "country_code": "IN",
                     "lat": 30.3, "lon": 78.0}]
+
+
+def test_last_year_uses_the_archive_host_and_365_days(monkeypatch):
+    seen = {}
+
+    def fake_get(url, params, timeout):
+        seen.update(url=url, **params)
+        return fake_response(dt.date.fromisoformat(params["start_date"]), 365)
+    monkeypatch.setattr(W, "_get", fake_get)
+    out = W.last_year_weather(30.3, 78.0)
+    assert seen["url"] == W.ARCHIVE_URL and len(out) == 365
+
+
+def test_unknown_weather_url_is_refused():
+    with pytest.raises(ValueError):
+        W.daily_weather(0, 0, dt.date(2026, 1, 1), dt.date(2026, 1, 2), url="http://169.254.169.254/")
