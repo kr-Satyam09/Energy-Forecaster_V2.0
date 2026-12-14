@@ -1,5 +1,6 @@
 import datetime as dt
 import os
+import secrets
 import sys
 
 import numpy as np
@@ -14,7 +15,8 @@ from app.config import Settings       # noqa: E402
 from app.limiter import limiter       # noqa: E402
 from app.main import create_app       # noqa: E402
 
-TEST_SECRET = "test-secret-key-that-is-long-enough-1234567890"   # test-only value, not a real secret
+# Random per test run, so no key-like value is ever written in the code.
+TEST_SECRET = secrets.token_urlsafe(48)
 
 
 def make_settings(tmp_path, **kw):

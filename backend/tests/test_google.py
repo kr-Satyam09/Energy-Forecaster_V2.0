@@ -1,4 +1,5 @@
 """Google sign-in. Google itself is replaced with fakes; no network calls are made."""
+import secrets
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -9,7 +10,7 @@ from app import google_oauth as g
 from app.models import User
 from conftest import register, with_csrf
 
-GOOGLE = dict(google_client_id="test-client-id.apps.googleusercontent.com", google_client_secret="test-only-secret")
+GOOGLE = dict(google_client_id="test-client-id.apps.googleusercontent.com", google_client_secret=secrets.token_urlsafe(24))
 
 
 @pytest.fixture

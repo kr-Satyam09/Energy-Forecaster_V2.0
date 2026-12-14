@@ -17,12 +17,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r backend/requirements-dev.txt
+      - name: Create a throwaway key for this run only
+        run: echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
       - name: Run tests
         working-directory: backend
         env:
           RATE_LIMIT: "false"
-          # Test-only value so the app can start in CI. Not used anywhere real.
-          SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
         run: python -m pytest
 
   dependency-audit:
