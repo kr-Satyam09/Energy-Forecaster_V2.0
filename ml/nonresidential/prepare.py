@@ -1,5 +1,5 @@
 """
-Cleaning rules and feature definitions for the commercial (BDG2) model.
+Cleaning rules and feature definitions for the non-residential (BDG2) model.
 
 Imported by train.py, and later by the web app, so training and prediction
 always use exactly the same categories and features.

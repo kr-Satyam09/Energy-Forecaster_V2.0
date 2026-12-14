@@ -1,5 +1,5 @@
 {
-  "model_version": "commercial-1.0.0",
+  "model_version": "nonresidential-1.0.0",
   "trained_on": "2026-12-14",
   "rows": 970080,
   "buildings": 1489,
@@ -72,55 +72,73 @@
         "buildings": 585,
         "bill_flat": 0.19125916063785553,
         "bill_cat_month": 0.1957782506942749,
-        "bill_model": 0.18749899122347227
+        "bill_model": 0.18749899122347227,
+        "ratio_p10": 0.65936630082758,
+        "ratio_p90": 1.3437843000401304
       },
       "Healthcare": {
         "buildings": 26,
         "bill_flat": 0.22538426518440247,
         "bill_cat_month": 0.2413712739944458,
-        "bill_model": 0.21558001818022637
+        "bill_model": 0.21558001818022637,
+        "ratio_p10": 0.6460592866533267,
+        "ratio_p90": 1.344061132570169
       },
       "Industrial & storage": {
         "buildings": 24,
         "bill_flat": 0.30595290660858154,
         "bill_cat_month": 0.3214951157569885,
-        "bill_model": 0.307243641030974
+        "bill_model": 0.307243641030974,
+        "ratio_p10": 0.5327811433518568,
+        "ratio_p90": 1.6478813109872383
       },
       "Lodging & dormitory": {
         "buildings": 147,
         "bill_flat": 0.2515309453010559,
         "bill_cat_month": 0.24542759358882904,
-        "bill_model": 0.22238533052693124
+        "bill_model": 0.22238533052693124,
+        "ratio_p10": 0.7132252177503414,
+        "ratio_p90": 1.4219644499305877
       },
       "Office": {
         "buildings": 288,
         "bill_flat": 0.22314487397670746,
         "bill_cat_month": 0.22568829357624054,
-        "bill_model": 0.2136528996053851
+        "bill_model": 0.2136528996053851,
+        "ratio_p10": 0.6923766407433672,
+        "ratio_p90": 1.3243305694247063
       },
       "Other": {
         "buildings": 41,
         "bill_flat": 0.409310907125473,
         "bill_cat_month": 0.5275896787643433,
-        "bill_model": 0.47133365102365354
+        "bill_model": 0.47133365102365354,
+        "ratio_p10": 0.4847936827182966,
+        "ratio_p90": 1.6127972970249493
       },
       "Public services": {
         "buildings": 164,
         "bill_flat": 0.35257163643836975,
         "bill_cat_month": 0.37338194251060486,
-        "bill_model": 0.36487680086766255
+        "bill_model": 0.36487680086766255,
+        "ratio_p10": 0.5816236549185011,
+        "ratio_p90": 1.5262246898288443
       },
       "Recreation & assembly": {
         "buildings": 190,
         "bill_flat": 0.34914711117744446,
         "bill_cat_month": 0.3639863133430481,
-        "bill_model": 0.35100605555564
+        "bill_model": 0.35100605555564,
+        "ratio_p10": 0.5769435729805422,
+        "ratio_p90": 1.6594285001676972
       },
       "Retail & food": {
         "buildings": 16,
         "bill_flat": 0.35035964846611023,
         "bill_cat_month": 0.3451153635978699,
-        "bill_model": 0.35494187907394786
+        "bill_model": 0.35494187907394786,
+        "ratio_p10": 0.5594616549131042,
+        "ratio_p90": 1.5998995019212627
       }
     }
   },
@@ -177,55 +195,73 @@
         "buildings": 585,
         "bill_flat": 0.19125916063785553,
         "bill_cat_month": 0.1998922973871231,
-        "bill_model": 0.20476995632525655
+        "bill_model": 0.20476995632525655,
+        "ratio_p10": 0.6002592520265869,
+        "ratio_p90": 1.3864322266069191
       },
       "Healthcare": {
         "buildings": 26,
         "bill_flat": 0.22538426518440247,
         "bill_cat_month": 0.24398501217365265,
-        "bill_model": 0.2298550801925047
+        "bill_model": 0.2298550801925047,
+        "ratio_p10": 0.6230008246015086,
+        "ratio_p90": 1.3430015473190615
       },
       "Industrial & storage": {
         "buildings": 24,
         "bill_flat": 0.30595290660858154,
         "bill_cat_month": 0.32725802063941956,
-        "bill_model": 0.2946371704967985
+        "bill_model": 0.2946371704967985,
+        "ratio_p10": 0.5328765970828541,
+        "ratio_p90": 1.6733308170162906
       },
       "Lodging & dormitory": {
         "buildings": 147,
         "bill_flat": 0.2515309453010559,
         "bill_cat_month": 0.2483893632888794,
-        "bill_model": 0.25521131711231215
+        "bill_model": 0.25521131711231215,
+        "ratio_p10": 0.6854332739068165,
+        "ratio_p90": 1.5241693955770468
       },
       "Office": {
         "buildings": 288,
         "bill_flat": 0.22314487397670746,
         "bill_cat_month": 0.22543597221374512,
-        "bill_model": 0.22164566652951564
+        "bill_model": 0.22164566652951564,
+        "ratio_p10": 0.6816570053842573,
+        "ratio_p90": 1.3445427041691251
       },
       "Other": {
         "buildings": 41,
         "bill_flat": 0.409310907125473,
         "bill_cat_month": 0.5245149731636047,
-        "bill_model": 0.4228036906083077
+        "bill_model": 0.4228036906083077,
+        "ratio_p10": 0.5160276977432952,
+        "ratio_p90": 1.5970476071689301
       },
       "Public services": {
         "buildings": 164,
         "bill_flat": 0.35257163643836975,
         "bill_cat_month": 0.3776433765888214,
-        "bill_model": 0.37676688874054376
+        "bill_model": 0.37676688874054376,
+        "ratio_p10": 0.5756579406058465,
+        "ratio_p90": 1.6489804505533607
       },
       "Recreation & assembly": {
         "buildings": 190,
         "bill_flat": 0.34914714097976685,
         "bill_cat_month": 0.36396047472953796,
-        "bill_model": 0.3656329270106594
+        "bill_model": 0.3656329270106594,
+        "ratio_p10": 0.547269963662419,
+        "ratio_p90": 1.6007538960365166
       },
       "Retail & food": {
         "buildings": 16,
         "bill_flat": 0.35035964846611023,
         "bill_cat_month": 0.368842214345932,
-        "bill_model": 0.37087767864439797
+        "bill_model": 0.37087767864439797,
+        "ratio_p10": 0.5301491248716232,
+        "ratio_p90": 1.6183026293910039
       }
     }
   }

@@ -1,0 +1,157 @@
+import hmac
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session as DB
+
+from .. import google_oauth as g
+from ..db import get_db
+from ..limiter import limiter
+from ..models import Session, User
+from ..security import (cookie_name, current_user, end_session, hash_password, new_csrf_token,
+                        read_payload, set_csrf_cookie, sign_payload, start_session, verify_password)
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+log = logging.getLogger("auth")
+
+
+class RegisterIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")      # rejects extra fields such as "role"
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=128)
+    display_name: str | None = Field(None, max_length=80)
+
+
+class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+def public_user(u: User | None):
+    if not u:
+        return None
+    return {"email": u.email, "display_name": u.display_name, "role": u.role,
+            "has_password": u.password_hash is not None, "has_google": u.google_sub is not None}
+
+
+def _apply_admin(u: User, settings):
+    # Admin only for listed emails that Google has verified. Never from user input.
+    u.role = "admin" if (u.email_verified and u.email in settings.admin_email_set) else "user"
+
+
+@router.get("/csrf")
+def csrf(request: Request, response: Response):
+    s = request.app.state.settings
+    token = new_csrf_token(s)
+    set_csrf_cookie(response, token, s)
+    return {"csrf": token}
+
+
+@router.get("/me")
+def me(u: User | None = Depends(current_user)):
+    return public_user(u)
+
+
+@router.post("/register", status_code=201)
+@limiter.limit("5/minute")
+def register(request: Request, body: RegisterIn, response: Response, db: DB = Depends(get_db)):
+    s = request.app.state.settings
+    email = body.email.lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "That email is already registered. Try signing in.")
+    u = User(email=email, password_hash=hash_password(body.password),
+             display_name=(body.display_name or "").strip() or None)
+    db.add(u)
+    db.commit()
+    start_session(db, response, u, s)
+    return public_user(u)
+
+
+@router.post("/login")
+@limiter.limit("10/minute")
+def login(request: Request, body: LoginIn, response: Response, db: DB = Depends(get_db)):
+    s = request.app.state.settings
+    u = db.scalar(select(User).where(User.email == body.email.lower()))
+    if not verify_password(u, body.password):
+        raise HTTPException(401, "Email or password is incorrect.")
+    start_session(db, response, u, s)      # always a new session token (no session fixation)
+    return public_user(u)
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response, db: DB = Depends(get_db)):
+    end_session(db, request, response, request.app.state.settings)
+    return {"ok": True}
+
+
+# ---------------- Google ----------------
+def _safe_next(path: str | None) -> str:
+    # Only same-site relative paths: blocks open redirects like //evil.com or https://evil.com
+    if not path or not path.startswith("/") or path.startswith("//") or "\\" in path:
+        return "/"
+    return path[:200]
+
+
+@router.get("/google/start")
+@limiter.limit("20/minute")
+def google_start(request: Request, next: str | None = None):
+    s = request.app.state.settings
+    if not s.google_enabled:
+        raise HTTPException(404, "Google sign-in is not enabled.")
+    flow = g.new_flow()
+    resp = RedirectResponse(g.authorization_url(s, flow), status_code=302)
+    resp.set_cookie(cookie_name(s, "g_oauth"),
+                    sign_payload(s.secret_key.get_secret_value(), {**flow, "next": _safe_next(next)}),
+                    max_age=600, httponly=True, secure=s.secure_cookies, samesite="lax", path="/")
+    return resp
+
+
+@router.get("/google/callback")
+@limiter.limit("20/minute")
+def google_callback(request: Request, code: str | None = None, state: str | None = None,
+                    error: str | None = None, db: DB = Depends(get_db)):
+    s = request.app.state.settings
+    if not s.google_enabled:
+        raise HTTPException(404, "Google sign-in is not enabled.")
+    fail = RedirectResponse("/login?error=google", status_code=302)
+    fail.delete_cookie(cookie_name(s, "g_oauth"), path="/", secure=s.secure_cookies)
+
+    flow = read_payload(s.secret_key.get_secret_value(), request.cookies.get(cookie_name(s, "g_oauth")), 600)
+    if error or not code or not state or not flow or not hmac.compare_digest(state, flow["state"]):
+        return fail
+    try:
+        claims = g.verify_id_token(s, g.exchange_code(s, code, flow["verifier"]), flow["nonce"])
+    except g.GoogleAuthError as e:
+        log.warning("google sign-in rejected: %s", e)
+        return fail
+
+    sub, email = str(claims["sub"]), claims["email"].lower()
+    u = db.scalar(select(User).where(User.google_sub == sub))
+    if not u:
+        u = db.scalar(select(User).where(User.email == email))
+        if u and u.google_sub and u.google_sub != sub:
+            return fail                                    # email already linked to another Google account
+        if u and not u.email_verified:
+            # Someone registered this email with a password, but never proved they own it.
+            # Google has now proved ownership, so the owner takes over: remove the unverified
+            # password and end all existing sessions (prevents "pre-account-takeover").
+            u.password_hash = None
+            db.execute(delete(Session).where(Session.user_id == u.id))
+        if not u:
+            u = User(email=email)
+            db.add(u)
+        u.google_sub = sub
+    u.email_verified = True
+    if not u.display_name and claims.get("name"):
+        u.display_name = str(claims["name"])[:80]
+    _apply_admin(u, s)
+    db.commit()
+
+    resp = RedirectResponse(flow.get("next", "/"), status_code=302)
+    resp.delete_cookie(cookie_name(s, "g_oauth"), path="/", secure=s.secure_cookies)
+    start_session(db, resp, u, s)
+    return resp

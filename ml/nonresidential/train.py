@@ -1,5 +1,5 @@
 """
-Train and evaluate the commercial-building model on the daily BDG2 data.
+Train and evaluate the non-residential building model on the daily BDG2 data.
 
 Run from VS Code with the play button (no arguments needed), after build_daily.py.
 
@@ -20,8 +20,8 @@ Evaluation:
     bill-scaled category x month profile
 
 Outputs:
-  models/commercial_model.joblib        model + metadata (not committed to git)
-  reports/commercial_metrics.json       all evaluation numbers
+  models/nonresidential_model.joblib        model + metadata (not committed to git)
+  reports/nonresidential_metrics.json       all evaluation numbers
 """
 import json
 import os
@@ -35,18 +35,18 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import GroupKFold
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prepare as P  # noqa: E402
-
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.path.insert(0, REPO)   # lets the play button work: `ml` is imported as a package
+from ml.nonresidential import prepare as P  # noqa: E402
+
 DATA = os.path.join(REPO, "data", "processed", "bdg2_daily.parquet")
-MODEL_OUT = os.path.join(REPO, "models", "commercial_model.joblib")
-METRICS_OUT = os.path.join(REPO, "reports", "commercial_metrics.json")
+MODEL_OUT = os.path.join(REPO, "models", "nonresidential_model.joblib")
+METRICS_OUT = os.path.join(REPO, "reports", "nonresidential_metrics.json")
 
 SEED = 42
 N_FOLDS = 5
 CALIBRATION_DAYS = 30
-MODEL_VERSION = "commercial-1.0.0"
+MODEL_VERSION = "nonresidential-1.0.0"
 SHAPE = "shape"   # log(kWh/m2) minus the building's mean log(kWh/m2)
 
 
@@ -154,12 +154,17 @@ def cross_validate(df, group_col, label):
         res["with_30day_bill"][col] = scores(yr, rest[col].to_numpy())
         res["with_30day_bill"][col]["annual_median_ape"] = annual_error(rest, col)
 
+    # Error band for the bill mode: 10th/90th percentile of actual / predicted,
+    # per category, from unseen buildings. The app multiplies the forecast by these.
+    rest["ratio"] = rest["kwh_per_sqm"] / rest["bill_model"]
     per_cat = {}
     for cat, g in rest.groupby("category", observed=True):
         gy = g["kwh_per_sqm"].to_numpy()
+        lo, hi = g["ratio"].quantile([0.1, 0.9])
         per_cat[cat] = {"buildings": int(g["building_id"].nunique()),
                         **{c: scores(gy, g[c].to_numpy())["wape"]
-                           for c in ["bill_flat", "bill_cat_month", "bill_model"]}}
+                           for c in ["bill_flat", "bill_cat_month", "bill_model"]},
+                        "ratio_p10": float(lo), "ratio_p90": float(hi)}
     res["per_category_with_bill"] = per_cat
     return res
 
@@ -193,6 +198,8 @@ def main():
 
     metrics["cv_unseen_buildings"] = r = cross_validate(df, "building_id", "buildings")
     print_results(r)
+    bands = {c: [v["ratio_p10"], v["ratio_p90"]] for c, v in r["per_category_with_bill"].items()}
+    bill_wape = {c: v["bill_model"] for c, v in r["per_category_with_bill"].items()}
     metrics["cv_unseen_sites"] = r = cross_validate(df, "site_id", "sites")
     print_results(r)
 
@@ -215,6 +222,9 @@ def main():
                                   for c, g in df.groupby("category", observed=True)},
         "buildings_per_category": {c: int(g["building_id"].nunique())
                                    for c, g in df.groupby("category", observed=True)},
+        # with a bill: forecast x [p10, p90] gives an 80% range, from unseen-building CV
+        "bill_error_band": bands,
+        "bill_wape_by_category": bill_wape,
         "trained_on": str(date.today()),
     }
     os.makedirs(os.path.dirname(MODEL_OUT), exist_ok=True)

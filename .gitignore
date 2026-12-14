@@ -21,10 +21,12 @@ data/
 *.gz
 *.parquet
 
-# --- Trained model files (rebuilt from code, not stored in git) ---
-models/
+# --- Trained model files ---
+# Only the deployed model is committed (the server needs it). It holds tree splits and
+# aggregate statistics from the public BDG2 dataset: no personal data, no secrets.
+models/*
+!models/nonresidential_model.joblib
 *.pkl
-*.joblib
 
 # --- Python ---
 __pycache__/

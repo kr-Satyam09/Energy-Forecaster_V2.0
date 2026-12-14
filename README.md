@@ -1,25 +1,28 @@
 # Energy Forecaster v2
 
-Daily electricity forecasts for different kinds of buildings: campuses, offices,
-public buildings, retail and more.
+Daily electricity forecasts for non-residential buildings: schools and campuses, offices,
+public buildings, shops and more.
 
+> Free and non-commercial: a student portfolio project. No payments, ever.
+>
 > Work in progress. v1 (graded PBL, campus only): https://github.com/kr-Satyam09/Python_PBL
 
 ## Repository layout
 
 ```
+backend/        FastAPI server: sign-in (email + Google), forecasts, feedback, account
 ml/
-  commercial/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
-docs/           model cards (what each model can and cannot do)
+  nonresidential/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
+models/         the deployed model file (other model files stay local)
+docs/           model card, security checklist
 reports/        evaluation metrics produced by training
 data/           local only, never committed (raw + processed datasets)
-models/         local only, never committed (trained model files)
 ```
 
 ## Results so far
 
-Commercial model, tested on buildings it never saw in training. See
-[`docs/model_card_commercial.md`](docs/model_card_commercial.md).
+Non-residential model, tested on buildings it never saw in training. See
+[`docs/model_card_nonresidential.md`](docs/model_card_nonresidential.md).
 
 | Mode | Daily error (WAPE) | Annual error |
 |---|---|---|
@@ -32,11 +35,24 @@ Commercial model, tested on buildings it never saw in training. See
   North America and Europe, 2016-2017. Miller et al., *Scientific Data* 7, 368 (2020).
   https://github.com/buds-lab/building-data-genome-project-2
 
-Datasets are not stored in this repo. See `ml/commercial/build_daily.py` for how
+Datasets are not stored in this repo. See `ml/nonresidential/build_daily.py` for how
 the processed file is produced.
 
 ## Security
 
 - No secrets are committed. Configuration uses environment variables; only `.env.example`
   (blank values) is tracked.
-- Every push runs a gitleaks secret scan (`.github/workflows/secret-scan.yml`).
+- Every push runs a gitleaks secret scan, the backend tests and a dependency audit.
+- Full checklist: [`docs/security.md`](docs/security.md).
+
+## Run the backend locally
+
+```
+cd backend
+pip install -r requirements-dev.txt
+copy .env.example .env        # then put a long random SECRET_KEY in .env
+python -m pytest              # run the tests
+python run_dev.py             # API at http://127.0.0.1:8000/docs
+```
+
+Weather and place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use, CC BY 4.0).

@@ -1,4 +1,4 @@
-# Model card: commercial buildings (`commercial-1.0.0`)
+# Model card: non-residential buildings (`nonresidential-1.0.0`)
 
 ## What it does
 
@@ -36,7 +36,7 @@ from one of two places:
 - Weather comes from the same dataset, averaged per site per day. Its timestamps were checked
   and are in local time: the hottest hour falls between 14:00 and 16:00 at every site.
 
-**Cleaning** (`ml/commercial/prepare.py`):
+**Cleaning** (`ml/nonresidential/prepare.py`):
 
 | Rule | Removed |
 |---|---|
@@ -53,7 +53,7 @@ Note: the day-level rule uses each building's own median, so evaluation is on
 
 All results are 5-fold cross-validation **grouped by building**: every test building
 is one the model never saw in training. A second run grouped by **site**, where the
-model never saw the test city, gives similar results (see `reports/commercial_metrics.json`).
+model never saw the test city, gives similar results (see `reports/nonresidential_metrics.json`).
 
 WAPE = total absolute error ÷ total actual use. Lower is better.
 "Annual error" = median % error of each building's total over the test period.
@@ -126,6 +126,6 @@ this is where most of the remaining accuracy is.
 ## Reproduce
 
 ```
-python ml/commercial/build_daily.py   # raw BDG2 -> data/processed/bdg2_daily.parquet
-python ml/commercial/train.py         # evaluation + models/commercial_model.joblib
+python ml/nonresidential/build_daily.py   # raw BDG2 -> data/processed/bdg2_daily.parquet
+python ml/nonresidential/train.py         # evaluation + models/nonresidential_model.joblib
 ```
