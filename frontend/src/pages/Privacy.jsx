@@ -18,6 +18,7 @@ export default function Privacy() {
         <ul>
           <li>To show you your forecasts and history. Nobody else can see them.</li>
           <li>Actual readings you send are used to improve the model <b>only if you tick the box</b> that allows it.</li>
+          <li>The site's admin can see totals and feedback (rating, readings, comment and building type) to improve the model, but not your email, name or location.</li>
           <li>To fetch weather, the place you choose (its coordinates) is sent to Open-Meteo. Nothing else about you is sent to them.</li>
         </ul>
         <h2>Your choices</h2>

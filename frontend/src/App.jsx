@@ -14,6 +14,7 @@ const ForecastView = lazy(() => import('./pages/ForecastView.jsx'))
 const Profile = lazy(() => import('./pages/Profile.jsx'))
 const Settings = lazy(() => import('./pages/Settings.jsx'))
 const Privacy = lazy(() => import('./pages/Privacy.jsx'))
+const Admin = lazy(() => import('./pages/Admin.jsx'))
 
 const NAV = [
   { to: '/app', end: true, icon: 'home', label: 'Home' },
@@ -52,6 +53,7 @@ function AppShell() {
         <nav>
           {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end} className="side-link"><Icon name={n.icon} /><span>{n.label}</span></NavLink>)}
           <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>Settings</span></NavLink>
+          {user.role === 'admin' && <NavLink to="/app/admin" className="side-link"><Icon name="shield" /><span>Admin</span></NavLink>}
         </nav>
         <div className="side-foot">
           <ThemeButton label />
@@ -62,6 +64,7 @@ function AppShell() {
       <header className="topbar">
         <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
         <ThemeButton />
+        {user.role === 'admin' && <NavLink to="/app/admin" className="iconbtn" aria-label="Admin"><Icon name="shield" /></NavLink>}
         <NavLink to="/app/settings" className="iconbtn" aria-label="Settings"><Icon name="gear" /></NavLink>
         <NavLink to="/app/profile" aria-label="Profile"><Avatar user={user} size={34} /></NavLink>
       </header>
@@ -91,6 +94,7 @@ export default function App() {
         <Route path="history/:id" element={<ForecastView />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="admin" element={<Admin />} />
       </Route>
       <Route path="*" element={<div className="splash"><h2>Page not found</h2><a className="btn ghost" href="/">Go to the home page</a></div>} />
     </Routes>

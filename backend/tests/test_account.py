@@ -77,3 +77,36 @@ def test_profile_update_needs_csrf_and_sign_in(client):
     register(client)
     del client.headers["X-CSRF-Token"]
     assert client.patch("/api/account/profile", json={"display_name": "x"}).status_code == 403
+
+
+def test_make_admin_script_promotes_and_removes(tmp_path, app_factory):
+    import importlib.util, pathlib
+    from fastapi.testclient import TestClient
+    spec = importlib.util.spec_from_file_location("make_admin", pathlib.Path(__file__).parents[1] / "scripts" / "make_admin.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    app = app_factory()
+    with TestClient(app) as c:
+        register(c, "owner@example.com")
+        assert c.get("/api/admin/stats").status_code == 403
+        url = app.state.settings.database_url
+        assert "No account" in mod.set_role(url, "nobody@example.com", True)
+        assert "now an admin" in mod.set_role(url, "Owner@Example.com", True)
+        assert c.get("/api/auth/me").json()["role"] == "admin"          # role is read fresh from the DB
+        assert c.get("/api/admin/stats").status_code == 200
+        assert c.get("/api/admin/feedback").status_code == 200
+        mod.set_role(url, "owner@example.com", False)
+        assert c.get("/api/admin/stats").status_code == 403
+
+
+def test_admin_feedback_has_no_personal_details(app_factory):
+    from fastapi.testclient import TestClient
+    app = app_factory()
+    with TestClient(app) as c:
+        register(c, "someone@example.com")
+        fid = c.post("/api/forecast", json=forecast_body()).json()["forecast_id"]
+        c.post("/api/feedback", json={"forecast_id": fid, "rating": 4, "comment": "close enough"})
+        with app.state.SessionLocal() as s:
+            s.scalar(select(User)).role = "admin"; s.commit()
+        items = c.get("/api/admin/feedback").json()["items"]
+        assert items[0]["comment"] == "close enough" and items[0]["category"] == "Office"
+        assert "someone@example.com" not in str(items) and "user_id" not in items[0]

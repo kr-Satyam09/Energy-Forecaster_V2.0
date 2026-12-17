@@ -56,6 +56,19 @@ npm install                   # first time only
 npm run dev                   # open http://localhost:5173
 ```
 
+## Admin access
+
+There is no built-in admin account or password. Create a normal account on the website, then
+give it admin access from the server side:
+
+```
+cd backend
+python scripts/make_admin.py you@example.com            # add admin
+python scripts/make_admin.py you@example.com --remove   # remove admin
+```
+
+In production, admins can also be set with `ADMIN_EMAILS` (only for emails verified by Google sign-in).
+
 ## Backend setup and tests
 
 ```

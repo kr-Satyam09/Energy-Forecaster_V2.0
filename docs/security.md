@@ -12,7 +12,7 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 | 5 | Negative quantity | Done, tested | All numbers have bounds (floor area 10–500,000 m², bill > 0, days 1–14) |
 | 6 | Fake payment | Not applicable | No payments |
 | 7 | Coupon abuse | Not applicable | No coupons |
-| 8 | Privilege escalation | Done, tested | Role is never accepted from input. Admin requires a listed email that Google has verified |
+| 8 | Privilege escalation | Done, tested | Role is never accepted from input. Admin comes only from a Google-verified email in `ADMIN_EMAILS`, or from `backend/scripts/make_admin.py`, which needs server access. No default admin account or password exists |
 | 9 | Auth / OTP bypass | Done, tested | Argon2 password hashes, rate-limited login, the same error for wrong email and wrong password. No OTP used |
 | 10 | Prompt injection | Not applicable | No AI/LLM features |
 | 11 | XSS | Done, tested | React escapes all text. No `dangerouslySetInnerHTML`. Website CSP: scripts, styles and fonts only from our own origin, images only from us and Google profile photos. API sends `default-src 'none'` |

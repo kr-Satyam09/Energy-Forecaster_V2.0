@@ -53,8 +53,10 @@ def _google_photo(claims) -> str | None:
 
 
 def _apply_admin(u: User, settings):
-    # Admin only for listed emails that Google has verified. Never from user input.
-    u.role = "admin" if (u.email_verified and u.email in settings.admin_email_set) else "user"
+    # Promote listed emails that Google has verified. Never from user input, and never a demotion here:
+    # admins made with scripts/make_admin.py keep their role until removed with that script.
+    if u.email_verified and u.email in settings.admin_email_set:
+        u.role = "admin"
 
 
 @router.get("/csrf")
