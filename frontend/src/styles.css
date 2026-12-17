@@ -6,11 +6,23 @@
   color-scheme:dark;
   --bg:#0B1220; --bg2:#0F1A2B; --panel:#131F31; --panel2:#182740; --line:#25374F; --line2:#33496A;
   --amber:#FFB547; --ember:#FF7A3D; --cyan:#5CE1E6; --ink:#EAF0F6; --mute:#9DAEC2; --danger:#FF7B7B;
+  --field:#0A1424; --sunken:#0A1322; --tile:#0D1829; --side-a:#0E1828; --hero2:#13243D;
+  --glass:rgba(11,18,32,.88); --floater:rgba(19,31,49,.72); --ink2:#C3D0DE; --danger-line:#4A2A2E;
+  --wire-on:#6B5530; --wire-out:#2E6A70; --shadow:#000;
   --r-sm:10px; --r-md:16px; --r-lg:24px;
   --ease:cubic-bezier(.2,.7,.2,1);
   font-size:16px;
 }
 :root[data-size=large]{font-size:19px}
+/* Light theme: the same idea in daylight. Accents are darkened so text stays readable on white. */
+:root[data-theme=light]{
+  color-scheme:light;
+  --bg:#FFFFFF; --bg2:#F5F7FA; --panel:#F4F6F9; --panel2:#E9EEF4; --line:#E1E7EE; --line2:#C9D3DF;
+  --amber:#B86A00; --ember:#D9541E; --cyan:#0A7A83; --ink:#0E1726; --mute:#566579; --danger:#C0392B;
+  --field:#FFFFFF; --sunken:#EEF2F6; --tile:#FFFFFF; --side-a:#F6F8FB; --hero2:#FFF3E0;
+  --glass:rgba(255,255,255,.9); --floater:rgba(255,255,255,.85); --ink2:#334155; --danger-line:#F0C4C0;
+  --wire-on:#E0B46A; --wire-out:#7FC9CE; --shadow:rgba(15,23,42,.25);
+}
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 'Archivo Variable',Archivo,system-ui,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased;overflow-x:clip}
@@ -41,7 +53,7 @@ p{margin:0}
 .field{display:grid;gap:.4rem}
 .field>span{font-size:.9375rem;font-weight:600}
 .field small{color:var(--mute);font-size:.875rem}
-input,select,textarea{font:inherit;font-size:1rem;color:var(--ink);background:#0A1424;border:1px solid var(--line2);border-radius:var(--r-sm);min-height:3rem;padding:.7rem .9rem;width:100%;transition:border-color .2s,box-shadow .2s}
+input,select,textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--field);border:1px solid var(--line2);border-radius:var(--r-sm);min-height:3rem;padding:.7rem .9rem;width:100%;transition:border-color .2s,box-shadow .2s}
 textarea{min-height:6rem;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(92,225,230,.18)}
 input[type=checkbox]{width:1.25rem;height:1.25rem;min-height:0;accent-color:var(--amber)}
@@ -63,5 +75,5 @@ input[type=range]{padding:0;min-height:2rem;accent-color:var(--amber);background
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- toast ---------- */
-.toast{position:fixed;left:50%;bottom:calc(5.5rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);color:var(--ink);padding:.8rem 1.2rem;border-radius:999px;z-index:50;animation:rise .3s var(--ease);box-shadow:0 10px 40px -10px #000}
+.toast{position:fixed;left:50%;bottom:calc(5.5rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);color:var(--ink);padding:.8rem 1.2rem;border-radius:999px;z-index:50;animation:rise .3s var(--ease);box-shadow:0 10px 40px -10px var(--shadow)}
 @media(min-width:900px){.toast{bottom:2rem}}

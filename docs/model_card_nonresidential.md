@@ -1,4 +1,4 @@
-# Model card: non-residential buildings (`nonresidential-1.0.0`)
+# Model card: non-residential buildings (`nonresidential-1.1.0`)
 
 ## What it does
 
@@ -23,8 +23,9 @@ The split comes from the first evaluation. Building type, floor area and weather
 buildings of the same type and size can differ by 5× or more. So the level comes
 from one of two places:
 
-1. **The user's bill** (30 days of usage). This is the recommended mode.
-2. **No bill:** the median for that building category, shown with its 10th–90th percentile range.
+1. **The user's daily readings** (14–31 days). These also give the building's own weekday pattern.
+2. **The user's bill** (a recent period's total kWh).
+3. **Neither:** the median for that building category, shown with its 10th–90th percentile range.
 
 ## Data
 
@@ -49,7 +50,47 @@ Final dataset: **970,080 building-days, 1,489 buildings.**
 Note: the day-level rule uses each building's own median, so evaluation is on
 "normal operating days". The model does not try to predict outages.
 
-## Evaluation
+## Evaluation: realistic use (headline numbers)
+
+This is how the app is used. The **30 days just before a date** are known, either as a bill
+total or as daily readings. The model forecasts the **next 14 days**. Dates roll every 28 days
+through each building's record, giving 450,607 forecast days across 1,479 buildings,
+all **unseen in training** (5-fold, grouped by building).
+
+| What the user gives | Daily WAPE | Median error on a 7-day total |
+|---|---|---|
+| Repeat the 30-day average (baseline) | 13.8% | 5.4% |
+| Last month's bill × model | **12.9%** | **5.5%** |
+| Daily readings: model with the building's own weekday pattern, blended 50/50 with last week's values adjusted for weather | **11.1%** | **4.5%** |
+
+| Category | Buildings | Baseline | Bill | Daily readings |
+|---|---|---|---|---|
+| Education | 584 | 11.2% | 10.7% | 8.5% |
+| Office | 288 | 12.5% | 10.8% | 8.9% |
+| Recreation & assembly | 189 | 18.8% | 18.0% | 16.5% |
+| Public services | 164 | 15.7% | 14.3% | 13.6% |
+| Lodging & dormitory | 147 | 12.8% | 12.1% | 11.1% |
+| Other | 41 | 20.0% | 20.4% | 19.2% |
+| Healthcare | 26 | 10.9% | 9.0% | 8.0% |
+| Industrial & storage | 24 | 19.2% | 20.0% | 18.4% |
+| Retail & food | 16 | 20.7% | 19.2% | 15.7% |
+
+**How this differs from v1.0.0.** Version 1.0.0 reported 25.4% with a bill. That test used each
+building's *first* 30 days and scored *every later day*, up to two years ahead. That's a much harder
+task than the app's 1–14 days ahead, using last month's bill. The model is the same. The new test
+matches the product.
+
+**A leak caught during the evaluation.** The first run of the daily-readings baseline ("same weekday
+last week") read days 8–14 from *inside* the forecast window, which a user would not have yet. It
+scored 11.1%. Fixed to use only days before the forecast starts, it scores 12.0%. The numbers above
+are from the fixed version, and `train.py` asserts the rule.
+
+**Tried, not adopted: richer details without a bill.** Adding sub-type (such as "library" vs "office"),
+number of floors and local climate to predict a building's level improved the no-bill daily error
+from 58.2% to 52.0% on unseen buildings. On unseen *sites* (new cities, which is the case for most
+users) it only went from 59.6% to 57.3%. It wasn't worth asking users for details they may not know.
+
+## Evaluation: long horizon (v1.0.0 method, kept for comparison)
 
 All results are 5-fold cross-validation **grouped by building**: every test building
 is one the model never saw in training. A second run grouped by **site**, where the
@@ -96,7 +137,7 @@ The first 30 days of each test building are used as its "bill". Results are scor
 
 ## What the results mean
 
-- **The bill does most of the work.** Knowing one month of real usage cuts daily error from about 58% to about 25%.
+- **Recent usage does most of the work.** Without it, error is about 58% because same-type buildings differ hugely. With last month's bill it is about 13% for the next two weeks, and about 11% with daily readings.
 - **The weather and calendar model adds a little on top.** It's clearest for lodging (25.2% → 22.2%),
   offices and education. For recreation, public services, retail and "other" it is no better
   than repeating the average, and for "other" it is worse.
@@ -113,15 +154,14 @@ The first 30 days of each test building are used as its "bill". Results are scor
 ## Intended use and limits
 
 - For learning and rough planning. **Not for billing, procurement or engineering decisions.**
-- The app should warn when inputs fall outside the training range (`input_ranges` in the model
-  file), and should label Retail & food, Industrial & storage and Other as low confidence.
+- The app warns when inputs fall outside the training range (`input_ranges` in the model file),
+  and labels a category low confidence if it has under 30 buildings or a daily error above 17% with a bill.
 - Trained on 2016–2017 data. Usage patterns may have changed since then.
 
 ## Next improvement
 
-Let users upload their own daily or monthly history, and fit that building's weekday and
-seasonal pattern on top of the general shape. The oracle figure above (49% vs 16%) shows
-this is where most of the remaining accuracy is.
+Daily readings are now supported (v1.1.0). Possible next steps: a model for houses (the REFIT dataset),
+and learning each building's seasonal pattern from a year of monthly bills.
 
 ## Reproduce
 

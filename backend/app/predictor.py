@@ -18,7 +18,7 @@ if REPO not in sys.path:
 from ml.nonresidential import prepare as P  # noqa: E402
 
 LOW_CONFIDENCE_MIN_BUILDINGS = 30
-LOW_CONFIDENCE_MAX_WAPE = 0.33
+LOW_CONFIDENCE_MAX_WAPE = 0.17   # realistic-use daily error with a bill
 
 DESCRIPTIONS = {
     "Education": "Schools, colleges, university buildings",
@@ -56,6 +56,9 @@ class Predictor:
         self.n_buildings = b["buildings_per_category"]
         self.band = b["bill_error_band"]
         self.bill_wape = b["bill_wape_by_category"]
+        self.read_band = b["readings_error_band"]
+        self.read_wape = b["readings_wape_by_category"]
+        self.blend = b["readings_blend"]
 
     # ---------- public info ----------
     def confidence(self, cat: str) -> str:
@@ -70,6 +73,7 @@ class Predictor:
                 "confidence": self.confidence(c),
                 "floor_area_m2": [round(v) for v in self.sqm_range[c]],
                 "error_with_bill": round(self.bill_wape[c], 3),
+                "error_with_readings": round(self.read_wape[c], 3),
             } for c in self.categories],
             "not_covered": ["Private houses", "Shopping malls", "Buildings outside North America and Europe "
                             "are not in the training data; forecasts there are extrapolations."],
@@ -140,13 +144,41 @@ class Predictor:
             "warnings": warnings,
         }
 
-    def forecast(self, category, sqm, year_built, weather, bill_kwh=None, bill_weather=None) -> dict:
+    def _readings(self, category, sqm, year_built, shape, weather, readings, readings_weather):
+        """Daily readings: level + this building's own weekday pattern + last week's values,
+        each adjusted for weather. Same method as the realistic evaluation in train.py."""
+        r_shape = np.exp(self._shape(category, sqm, year_built, readings_weather)) * sqm
+        kwh = np.asarray(readings, dtype=float)
+        k = kwh.sum() / r_shape.sum()
+        rdates = pd.to_datetime(pd.Series(readings_weather.index))
+        ratio = pd.Series(kwh / (r_shape * k)).groupby(rdates.dt.dayofweek.to_numpy()).agg(["mean", "size"])
+        corr = (1 + (ratio["mean"] - 1) * ratio["size"] / (ratio["size"] + 2)).reindex(range(7)).fillna(1.0)
+        fdow = pd.to_datetime(pd.Series(weather.index)).dt.dayofweek.to_numpy()
+        model_r = shape * sqm * k * corr.reindex(fdow).to_numpy()
+        # the most recent reading on the same weekday, adjusted for weather
+        last = pd.DataFrame({"dow": rdates.dt.dayofweek.to_numpy(), "kwh": kwh, "s": r_shape}).groupby("dow").last()
+        naive = np.array([last.at[d, "kwh"] * (shape[i] * sqm) / last.at[d, "s"] if d in last.index else np.nan
+                          for i, d in enumerate(fdow)])
+        return np.where(np.isnan(naive), model_r, self.blend * model_r + (1 - self.blend) * naive)
+
+    def forecast(self, category, sqm, year_built, weather, bill_kwh=None, bill_weather=None,
+                 readings=None, readings_weather=None) -> dict:
         if category not in self.categories:
             raise ValueError("unknown category")
         shape = np.exp(self._shape(category, sqm, year_built, weather))
         warnings = self._warnings(category, sqm, year_built, weather)
 
-        if bill_kwh is not None:
+        if readings is not None:
+            mid = self._readings(category, sqm, year_built, shape, weather, readings, readings_weather)
+            lo_mult, hi_mult = self.read_band[category]
+            low, high = mid * lo_mult, mid * hi_mult
+            mode = "readings"
+            yearly = float(np.mean(readings)) / sqm * 365
+            if not P.EUI_MIN <= yearly <= P.EUI_MAX:
+                warnings.append(f"Your readings work out to {yearly:,.0f} kWh per m² per year, which is unusual "
+                                f"for buildings in our data ({P.EUI_MIN:.0f}–{P.EUI_MAX:.0f}). "
+                                "Check the readings and floor area.")
+        elif bill_kwh is not None:
             bill_shape = np.exp(self._shape(category, sqm, year_built, bill_weather))
             factor = bill_kwh / (bill_shape.sum() * sqm)            # kWh/m2 level that reproduces the bill
             mid = shape * sqm * factor

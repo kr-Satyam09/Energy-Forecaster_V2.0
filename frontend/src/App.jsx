@@ -1,7 +1,7 @@
 import React, { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
-import { Avatar, Icon, Logo } from './components/ui.jsx'
+import { Avatar, Icon, Logo, ThemeButton } from './components/ui.jsx'
 import './app.css'
 
 import Landing from './pages/Landing.jsx'
@@ -22,6 +22,12 @@ const NAV = [
   { to: '/app/history', icon: 'clock', label: 'History' },
   { to: '/app/profile', icon: 'user', label: 'Profile' },
 ]
+
+// Clicking a menu item again opens a fresh page (new form), even if you are already on it.
+function Fresh({ page: Page }) {
+  const loc = useLocation()
+  return <Page key={loc.key} />
+}
 
 function Splash() {
   return <div className="splash" role="status"><Logo size={44} /><span className="mute">Loading…</span></div>
@@ -48,12 +54,14 @@ function AppShell() {
           <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>Settings</span></NavLink>
         </nav>
         <div className="side-foot">
+          <ThemeButton label />
           <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.email}</small></span></NavLink>
           <button className="side-link as-btn" onClick={async () => { await logout(); nav('/') }}><Icon name="out" /><span>Sign out</span></button>
         </div>
       </aside>
       <header className="topbar">
         <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
+        <ThemeButton />
         <NavLink to="/app/settings" className="iconbtn" aria-label="Settings"><Icon name="gear" /></NavLink>
         <NavLink to="/app/profile" aria-label="Profile"><Avatar user={user} size={34} /></NavLink>
       </header>
@@ -77,8 +85,8 @@ export default function App() {
       <Route path="/privacy" element={<Suspense fallback={<Splash />}><Privacy /></Suspense>} />
       <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
-        <Route path="forecast" element={<NewForecast />} />
-        <Route path="plan" element={<Plan />} />
+        <Route path="forecast" element={<Fresh page={NewForecast} />} />
+        <Route path="plan" element={<Fresh page={Plan} />} />
         <Route path="history" element={<History />} />
         <Route path="history/:id" element={<ForecastView />} />
         <Route path="profile" element={<Profile />} />

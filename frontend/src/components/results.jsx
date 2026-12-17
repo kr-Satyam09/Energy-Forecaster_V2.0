@@ -92,7 +92,7 @@ export function ForecastResult({ r }) {
           <h2>{r.days.length === 1 ? 'Forecast for the day' : `Next ${r.days.length} days`}</h2>
         </div>
         <div className="badges">
-          <span className={'badge ' + (r.mode === 'bill' ? 'cyan' : 'amber')}>{r.mode === 'bill' ? 'Calibrated to your bill' : 'Typical for this type'}</span>
+          <span className={'badge ' + (r.mode === 'typical' ? 'amber' : 'cyan')}>{r.mode === 'bill' ? 'Calibrated to your bill' : r.mode === 'readings' ? 'Calibrated to your daily readings' : 'Typical for this type'}</span>
           <span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span>
         </div>
       </div>

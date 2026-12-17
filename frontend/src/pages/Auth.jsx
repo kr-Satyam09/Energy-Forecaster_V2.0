@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import WireCity from '../components/WireCity.jsx'
-import { Icon, Logo } from '../components/ui.jsx'
+import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
 
 const safeNext = n => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/app')
 
@@ -65,6 +65,7 @@ export default function Auth({ mode }) {
         </div>
       </section>
       <section className="auth-panel">
+        <div className="auth-theme"><ThemeButton /></div>
         <div className="auth-card rise">
           <div className="tabs" role="tablist">
             <Link role="tab" aria-selected={!isReg} to={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>

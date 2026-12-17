@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { motionOK } from '../prefs.js'
+import { isLight, motionOK } from '../prefs.js'
 
 /* A wireframe city block drawn in amber lines, slowly turning. A cyan scan plane
    rises through it, like a meter reading each building in turn. The cursor tilts
@@ -35,13 +35,14 @@ export default function WireCity({ className }) {
     function line(p, q, color) { ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke() }
     function frame() {
       ctx.clearRect(0, 0, W, H)
+      const light = isLight(), AMB = light ? '184,106,0' : '255,181,71', GRID = light ? 'rgba(120,140,165,.35)' : 'rgba(58,80,110,.35)', SCAN = light ? 'rgba(10,122,131,.95)' : 'rgba(92,225,230,.95)'
       tilt.x += (tilt.tx - tilt.x) * 0.05; tilt.y += (tilt.ty - tilt.y) * 0.05
       const a = t * 0.12 + tilt.x * 0.5, b = 0.42 + tilt.y * 0.15
       const scan = (t * 0.55) % 5.2 - 0.3
       ctx.lineWidth = 1
       for (let i = -5; i <= 5; i++) {                // ground grid
-        line(project(i * 1.15, 0, -5.75, a, b), project(i * 1.15, 0, 5.75, a, b), 'rgba(58,80,110,.35)')
-        line(project(-5.75, 0, i * 1.15, a, b), project(5.75, 0, i * 1.15, a, b), 'rgba(58,80,110,.35)')
+        line(project(i * 1.15, 0, -5.75, a, b), project(i * 1.15, 0, 5.75, a, b), GRID)
+        line(project(-5.75, 0, i * 1.15, a, b), project(5.75, 0, i * 1.15, a, b), GRID)
       }
       for (const B of BUILDINGS) {
         const xs = [B.x - B.w / 2, B.x + B.w / 2], zs = [B.z - B.d / 2, B.z + B.d / 2]
@@ -49,29 +50,31 @@ export default function WireCity({ className }) {
         const lit = scan > 0 && scan < B.h
         const depth = P(0, 0, 0)[2]
         const alpha = Math.max(0.18, Math.min(0.9, 1.35 - (depth - 11) / 7))
-        const col = `rgba(255,181,71,${alpha})`
+        const col = `rgba(${AMB},${alpha})`
         const corners = [[0, 0], [1, 0], [1, 1], [0, 1]]
         for (let k = 0; k < 4; k++) {
           const [i, j] = corners[k], [i2, j2] = corners[(k + 1) % 4]
           line(P(i, j, 0), P(i, j, B.h), col)
           line(P(i, j, B.h), P(i2, j2, B.h), col)
-          line(P(i, j, 0), P(i2, j2, 0), `rgba(255,181,71,${alpha * 0.5})`)
+          line(P(i, j, 0), P(i2, j2, 0), `rgba(${AMB},${alpha * 0.5})`)
         }
-        for (let y = 0.35; y < B.h - 0.1; y += 0.35) line(P(0, 0, y), P(1, 0, y), `rgba(255,181,71,${alpha * 0.28})`)  // floors
+        for (let y = 0.35; y < B.h - 0.1; y += 0.35) line(P(0, 0, y), P(1, 0, y), `rgba(${AMB},${alpha * 0.28})`)  // floors
         if (lit) {
           ctx.lineWidth = 2
-          for (let k = 0; k < 4; k++) { const [i, j] = corners[k], [i2, j2] = corners[(k + 1) % 4]; line(P(i, j, scan), P(i2, j2, scan), 'rgba(92,225,230,.95)') }
+          for (let k = 0; k < 4; k++) { const [i, j] = corners[k], [i2, j2] = corners[(k + 1) % 4]; line(P(i, j, scan), P(i2, j2, scan), SCAN) }
           ctx.lineWidth = 1
         }
       }
     }
     function loop() { if (visible) { t += 0.016; frame() } raf = requestAnimationFrame(loop) }
     const onMove = e => { tilt.tx = e.clientX / window.innerWidth - 0.5; tilt.ty = e.clientY / window.innerHeight - 0.5 }
+    const onTheme = () => frame()
+    window.addEventListener('ef-theme', onTheme)
     const ro = new ResizeObserver(() => { size(); frame() })
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting })
     ro.observe(cv); io.observe(cv); size(); frame()
     if (animate) { window.addEventListener('pointermove', onMove); raf = requestAnimationFrame(loop) }
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); window.removeEventListener('pointermove', onMove) }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); window.removeEventListener('pointermove', onMove); window.removeEventListener('ef-theme', onTheme) }
   }, [])
   return <canvas ref={ref} className={className} aria-hidden="true" />
 }

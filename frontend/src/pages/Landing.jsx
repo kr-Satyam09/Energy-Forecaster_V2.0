@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ParticleField from '../components/ParticleField.jsx'
 import FlowMap from '../components/FlowMap.jsx'
-import { Icon, Logo } from '../components/ui.jsx'
+import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
 
 // Example office in the demo map. Ranges are the trained model's real Office figures.
 const WEEK = [1080, 1110, 1095, 1120, 1060, 640, 560]
@@ -21,6 +21,7 @@ export function PublicNav() {
       <nav>
         <a href="/#how" className="hide-sm">How it works</a>
         <Link to="/privacy" className="hide-sm">Privacy</Link>
+        <ThemeButton />
         <Link to="/login" className="btn ghost">Sign in</Link>
         <Link to="/register" className="btn primary hide-xs">Create free account</Link>
       </nav>
@@ -62,7 +63,7 @@ export default function Landing() {
         </div>
         <div className="floaters" aria-hidden="true">
           <div className="floater f1"><span className="dot amber" />Office, Dehradun<b>1,040 kWh tomorrow</b></div>
-          <div className="floater f2"><span className="dot cyan" />With your bill<b>error about 25%</b></div>
+          <div className="floater f2"><span className="dot cyan" />With your bill<b>error about 13%</b></div>
           <div className="floater f3"><span className="dot amber" />New school, Pune<b>about 260 MWh a year</b></div>
         </div>
         <p className="sample-note">Figures above are examples.</p>
@@ -76,13 +77,13 @@ export default function Landing() {
             <button aria-pressed={!bill} onClick={() => setBill(false)}>Without a bill</button>
             <button aria-pressed={bill} onClick={() => setBill(true)}>With a bill</button>
           </div>
-          <p className="how-err">Typical daily error <b>{bill ? 'about 25%' : 'about 58%'}</b>, measured on buildings the model never saw.</p>
+          <p className="how-err">Typical daily error <b>{bill ? 'about 13%' : 'about 58%'}</b>, measured on buildings the model never saw.{bill ? ' The total for a week is usually within about 5%.' : ''}</p>
         </div>
         <div className="how-map card">
           <FlowMap inputs={DEMO_INPUTS} bill={bill}
             level={bill ? { title: 'Your building’s level', sub: 'Set by your bill' } : { title: 'Typical for offices', sub: 'Similar buildings vary a lot' }}
-            outSub={bill ? 'Week: 4,600 to 8,800 kWh' : 'Week: 2,300 to 12,200 kWh'}
-            chart={{ values: WEEK.map(v => v * (bill ? 1 : 0.8)), lo: bill ? 0.69 : 0.44, hi: bill ? 1.32 : 2.28, labels: 'MTWTFSS'.split('') }}
+            outSub={bill ? 'Week: 5,500 to 7,900 kWh' : 'Week: 2,300 to 12,200 kWh'}
+            chart={{ values: WEEK.map(v => v * (bill ? 1 : 0.8)), lo: bill ? 0.82 : 0.44, hi: bill ? 1.19 : 2.28, labels: 'MTWTFSS'.split('') }}
             label="Inputs flow into a level and a weather pattern, which combine into a daily forecast" />
           <p className="mute small">Example: a 2,500 m² office in Dehradun.</p>
         </div>
@@ -94,7 +95,7 @@ export default function Landing() {
           <div className="mode card">
             <span className="mode-ic amber"><Icon name="bolt" size={26} /></span>
             <h3>Forecast my building</h3>
-            <p className="mute">For a building that already runs. See each of the next 1 to 14 days, with a likely range and the temperature. Add a recent bill (the “units” on an Indian bill are kWh) for a forecast of your own building.</p>
+            <p className="mute">For a building that already runs. See each of the next 1 to 14 days, with a likely range and the temperature. Add last month’s bill (the “units” on an Indian bill are kWh), or a few weeks of daily meter readings, for a forecast of your own building.</p>
           </div>
           <div className="mode card">
             <span className="mode-ic cyan"><Icon name="plan" size={26} /></span>
@@ -106,8 +107,8 @@ export default function Landing() {
 
       <section className="band figures">
         <div><b>1,489</b><span>real buildings used to train and test the model</span></div>
-        <div><b>25%</b><span>typical daily error when you add one bill</span></div>
-        <div><b>11.5%</b><span>typical error on the year’s total, with a bill</span></div>
+        <div><b>13%</b><span>typical daily error with last month’s bill</span></div>
+        <div><b>5%</b><span>typical error on a week’s total, with a bill or daily readings</span></div>
         <div><b>9</b><span>building types, from schools to warehouses</span></div>
       </section>
 

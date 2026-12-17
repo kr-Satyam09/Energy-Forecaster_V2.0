@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { motionOK } from '../prefs.js'
+import { isLight, motionOK } from '../prefs.js'
 
 /* A field of ~2,500 points shaped like a rolling energy landscape: a daily load
    curve (low at night, peak midday) sweeping across the surface. Points glow amber
@@ -23,6 +23,8 @@ export default function ParticleField({ className }) {
     function frame() {
       ctx.clearRect(0, 0, W, H)
       const horizon = H * 0.30, fov = W * 0.9
+      // dark: cyan (low) to amber (high); light: deeper teal to deep amber so points show on white
+      const [c0, c1, aBase] = isLight() ? [[10, 122, 131], [214, 120, 0], 0.28] : [[92, 225, 230], [255, 181, 71], 0.18]
       for (let r = 0; r < ROWS; r++) {
         const z = 1.2 + r * 0.16                       // distance from viewer
         for (let c = 0; c < COLS; c++) {
@@ -38,8 +40,8 @@ export default function ParticleField({ className }) {
           if (sx < -4 || sx > W + 4) continue
           const h = Math.min(1, Math.max(0, y / 0.9))
           const depth = 1 - r / ROWS
-          const red = Math.round(92 + (255 - 92) * h), grn = Math.round(225 + (181 - 225) * h), blu = Math.round(230 + (71 - 230) * h)
-          ctx.fillStyle = `rgba(${red},${grn},${blu},${0.18 + 0.7 * depth * (0.35 + 0.65 * h)})`
+          const red = Math.round(c0[0] + (c1[0] - c0[0]) * h), grn = Math.round(c0[1] + (c1[1] - c0[1]) * h), blu = Math.round(c0[2] + (c1[2] - c0[2]) * h)
+          ctx.fillStyle = `rgba(${red},${grn},${blu},${aBase + 0.7 * depth * (0.35 + 0.65 * h)})`
           const s = 0.8 + 2.1 * depth
           ctx.fillRect(sx - s / 2, sy - s / 2, s, s)
         }
@@ -50,12 +52,14 @@ export default function ParticleField({ className }) {
       raf = requestAnimationFrame(loop)
     }
     const onMove = e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.s = 1 }
+    const onTheme = () => frame()
+    window.addEventListener('ef-theme', onTheme)
     const ro = new ResizeObserver(() => { size(); frame() })
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting })
     ro.observe(cv); io.observe(cv)
     size(); frame()
     if (animate) { window.addEventListener('pointermove', onMove); raf = requestAnimationFrame(loop) }
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); window.removeEventListener('pointermove', onMove) }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); window.removeEventListener('pointermove', onMove); window.removeEventListener('ef-theme', onTheme) }
   }, [])
   return <canvas ref={ref} className={className} aria-hidden="true" />
 }

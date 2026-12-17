@@ -41,6 +41,11 @@ export default function Settings() {
       <div className="page-head"><h1 className="page-title">Settings</h1></div>
       <div className="card set-group">
         <h3>Display</h3>
+        <div className="toggle" role="group" aria-labelledby="theme-l">
+          <span><b id="theme-l">Theme</b><small className="mute">Light, dark, or follow your device.</small></span>
+          <div className="switch">{[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) =>
+            <button key={k} type="button" aria-pressed={p.theme === k} onClick={() => update('theme', k)}>{l}</button>)}</div>
+        </div>
         <Toggle id="large" checked={p.large} onChange={v => update('large', v)} title="Larger text" desc="Makes all text and buttons bigger." />
         <Toggle id="calm" checked={p.calm} onChange={v => update('calm', v)} title="Calm mode" desc="Turns off moving backgrounds and animations." />
       </div>

@@ -51,6 +51,29 @@ class BillIn(BaseModel):
         return self
 
 
+class ReadingsIn(BaseModel):
+    """Daily meter readings (kWh) for consecutive days ending on end_date."""
+    model_config = ConfigDict(extra="forbid")
+    end_date: dt.date
+    kwh: list[float] = Field(min_length=14, max_length=31)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if any(not (0 <= v <= 10_000_000) for v in self.kwh):
+            raise ValueError("Each reading must be between 0 and 10,000,000 kWh.")
+        if sum(self.kwh) <= 0:
+            raise ValueError("Readings cannot all be zero.")
+        if self.end_date >= _today():
+            raise ValueError("Readings must end before today.")
+        if self.end_date - dt.timedelta(days=len(self.kwh) - 1) < _today() - dt.timedelta(days=W.MAX_PAST_DAYS):
+            raise ValueError(f"Readings must be from the last {W.MAX_PAST_DAYS} days.")
+        return self
+
+    @property
+    def start_date(self) -> dt.date:
+        return self.end_date - dt.timedelta(days=len(self.kwh) - 1)
+
+
 class ForecastIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category: str = Field(max_length=40)
@@ -60,9 +83,12 @@ class ForecastIn(BaseModel):
     start_date: dt.date | None = None
     days: int = Field(7, ge=1, le=14)
     bill: BillIn | None = None
+    readings: ReadingsIn | None = None
 
     @model_validator(mode="after")
     def _dates(self):
+        if self.bill and self.readings:
+            raise ValueError("Give either a bill or daily readings, not both.")
         start = self.start_date or _today()
         end = start + dt.timedelta(days=self.days - 1)
         if start < _today() - dt.timedelta(days=W.MAX_PAST_DAYS):
@@ -103,7 +129,7 @@ def _save(db, user, kind, body, start, days, result) -> int:
     row = Forecast(user_id=user.id, kind=kind, model_version=result["model_version"], category=body.category,
                    floor_area_m2=body.floor_area_m2, location_label=loc.label or None,
                    lat=round(loc.lat, 3), lon=round(loc.lon, 3), start_date=start, days=days,
-                   used_bill=getattr(body, "bill", None) is not None, total_kwh=result["total_kwh"], result=result)
+                   used_bill=getattr(body, "bill", None) is not None or getattr(body, "readings", None) is not None, total_kwh=result["total_kwh"], result=result)
     db.add(row)
     db.commit()
     return row.id
@@ -119,10 +145,13 @@ def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db), user:
         weather = W.daily_weather(loc.lat, loc.lon, body.start_date, end, s.weather_timeout_s)
         bill_weather = (W.daily_weather(loc.lat, loc.lon, body.bill.start_date, body.bill.end_date,
                                         s.weather_timeout_s) if body.bill else None)
+        read_weather = (W.daily_weather(loc.lat, loc.lon, body.readings.start_date, body.readings.end_date,
+                                        s.weather_timeout_s) if body.readings else None)
     except W.WeatherError:
         raise HTTPException(502, "Weather data is unavailable right now. Please try again shortly.")
     result = pred.forecast(body.category, body.floor_area_m2, body.year_built, weather,
-                           body.bill.kwh if body.bill else None, bill_weather)
+                           body.bill.kwh if body.bill else None, bill_weather,
+                           body.readings.kwh if body.readings else None, read_weather)
     result["weather_attribution"] = W.ATTRIBUTION
     result["location"] = body.location.label
     result["forecast_id"] = _save(db, user, "forecast", body, body.start_date, body.days, result)

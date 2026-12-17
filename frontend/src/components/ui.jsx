@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api, fmt } from '../api.js'
-import { motionOK } from '../prefs.js'
+import { getPrefs, motionOK, resolvedTheme, setPrefs } from '../prefs.js'
 
 /* ---------- icons (simple strokes, 24px grid) ---------- */
 const P = {
@@ -17,6 +17,8 @@ const P = {
   back: 'M15 18l-6-6 6-6',
   check: 'M20 6L9 17l-5-5',
   eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
 }
 export function Icon({ name, size = 20, fill = false }) {
@@ -30,9 +32,9 @@ export function Logo({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <circle cx="7" cy="16" r="3.5" fill="#FFB547" />
-      <path d="M10 16c6 0 6-8 12-8" stroke="#33496A" strokeWidth="2.2" fill="none" />
+      <path d="M10 16c6 0 6-8 12-8" stroke="var(--line2)" strokeWidth="2.2" fill="none" />
       <path d="M10 16c6 0 6 8 12 8" stroke="#FFB547" strokeWidth="2.2" fill="none" />
-      <circle cx="24.5" cy="8" r="2.6" fill="#33496A" /><circle cx="24.5" cy="24" r="3.5" fill="#5CE1E6" />
+      <circle cx="24.5" cy="8" r="2.6" fill="var(--line2)" /><circle cx="24.5" cy="24" r="3.5" fill="#5CE1E6" />
     </svg>
   )
 }
@@ -142,13 +144,13 @@ export function DailyChart({ days }) {
     <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
       <svg width={w} height={h} role="img" aria-label="Daily forecast with likely range">
         <defs><linearGradient id="bandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5CE1E6" stopOpacity=".28" /><stop offset="1" stopColor="#5CE1E6" stopOpacity=".06" /></linearGradient></defs>
-        {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="#25374F" strokeDasharray={i ? '3 5' : ''} />
+        {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
           <text x={pl - 8} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t)}</text></g>)}
         <path d={`M${hi.join(' L')} L${lo.join(' L')}Z`} fill="url(#bandg)" className="grow" />
-        <path d={line} fill="none" stroke="#5CE1E6" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className="draw" />
+        <path d={line} fill="none" stroke="var(--cyan)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className="draw" />
         {days.map((d, i) => (
           <g key={d.date}>
-            <circle cx={X(i)} cy={Y(d.kwh)} r={hover === i ? 6 : 4} fill="#0B1220" stroke="#5CE1E6" strokeWidth="2.5" className="pop" style={{ animationDelay: `${0.5 + i * 0.05}s` }} />
+            <circle cx={X(i)} cy={Y(d.kwh)} r={hover === i ? 6 : 4} fill="var(--bg)" stroke="var(--cyan)" strokeWidth="2.5" className="pop" style={{ animationDelay: `${0.5 + i * 0.05}s` }} />
             {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 22} textAnchor="middle" className="ax">{dname(d.date)}</text>}
             {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 6} textAnchor="middle" className="ax">{dnum(d.date)}</text>}
             <rect x={X(i) - 18} y={pt} width="36" height={h - pt - pb} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex="0" aria-label={`${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh, likely ${fmt(d.low)} to ${fmt(d.high)}`} />
@@ -189,4 +191,20 @@ export function useToast() {
   const [msg, setMsg] = useState('')
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 2800); return () => clearTimeout(t) }, [msg])
   return [msg ? <div className="toast" role="status">{msg}</div> : null, setMsg]
+}
+
+/* ---------- light / dark switch ---------- */
+export function useTheme() {
+  const [t, setT] = useState(resolvedTheme())
+  useEffect(() => { const f = () => setT(resolvedTheme()); window.addEventListener('ef-theme', f); return () => window.removeEventListener('ef-theme', f) }, [])
+  return t
+}
+export function ThemeButton({ label = false }) {
+  const t = useTheme()
+  const next = t === 'dark' ? 'light' : 'dark'
+  return (
+    <button type="button" className="themebtn" onClick={() => setPrefs({ ...getPrefs(), theme: next })} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
+      <Icon name={t === 'dark' ? 'sun' : 'moon'} />{label && <span>{t === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+    </button>
+  )
 }

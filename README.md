@@ -22,22 +22,15 @@ data/           local only, never committed (raw + processed datasets)
 
 ## Results so far
 
-Non-residential model, tested on buildings it never saw in training. See
-[`docs/model_card_nonresidential.md`](docs/model_card_nonresidential.md).
+Non-residential model `nonresidential-1.1.0`, tested only on buildings it never saw in training.
+Each test uses the 30 days before a date to forecast the next 14 days, the way the app is used.
+Details: [`docs/model_card_nonresidential.md`](docs/model_card_nonresidential.md).
 
-| Mode | Daily error (WAPE) | Annual error |
+| What the user gives | Daily error (WAPE) | Error on a week's total |
 |---|---|---|
-| Building type only (no bill) | 58.3% | 45.3% |
-| With one month's bill | 25.4% | 11.5% |
-
-## Data
-
-- **Building Data Genome 2 (BDG2):** hourly meter data from 1,636 non-residential buildings,
-  North America and Europe, 2016-2017. Miller et al., *Scientific Data* 7, 368 (2020).
-  https://github.com/buds-lab/building-data-genome-project-2
-
-Datasets are not stored in this repo. See `ml/nonresidential/build_daily.py` for how
-the processed file is produced.
+| Building type and size only | 58.3% | n/a |
+| Last month's bill | 12.9% | 5.5% |
+| 2–4 weeks of daily readings | 11.1% | 4.5% |
 
 ## Security
 

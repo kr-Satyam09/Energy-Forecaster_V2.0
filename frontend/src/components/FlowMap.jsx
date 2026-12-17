@@ -73,7 +73,7 @@ export default function FlowMap({ inputs, bill = false, level, outTitle = 'Daily
       <svg ref={svg} viewBox={`0 0 750 ${Math.max(400, 22 + rows.length * 78)}`} role="img" aria-label={label} className="flowsvg">
         <g>{wires.map((w, i) => (
           <path key={i} ref={el => (paths.current[i] = el)} d={w.d} fill="none" strokeWidth="2"
-            stroke={w.optional && !bill ? 'var(--line)' : w.out ? (lit(2) ? '#2E6A70' : 'var(--line)') : lit(0) ? '#6B5530' : 'var(--line)'}
+            stroke={w.optional && !bill ? 'var(--line)' : w.out ? (lit(2) ? 'var(--wire-out)' : 'var(--line)') : lit(0) ? 'var(--wire-on)' : 'var(--line)'}
             strokeDasharray={w.optional && !bill ? '5 6' : undefined} />
         ))}</g>
         <g>{wires.map((w, i) => (
@@ -89,7 +89,7 @@ export default function FlowMap({ inputs, bill = false, level, outTitle = 'Daily
               <rect x={IN.x} y={n.y} width={IN.w} height={IN.h} rx="10" style={nodeCls(on, 'var(--amber)')} strokeDasharray={n.optional && !bill ? '5 5' : undefined} />
               <text x={IN.x + 14} y={n.y + 22} className="fm-label">{n.label}</text>
               <text x={IN.x + 14} y={n.y + 44} className="fm-value">{n.value}</text>
-              <circle cx={IN.x + IN.w} cy={n.y + IN.h / 2} r="4" fill={on ? '#FFB547' : '#33496A'} />
+              <circle cx={IN.x + IN.w} cy={n.y + IN.h / 2} r="4" fill={on ? '#FFB547' : 'var(--line2)'} />
             </g>
           )
         })}

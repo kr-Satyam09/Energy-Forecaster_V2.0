@@ -14,6 +14,8 @@ Design: prediction = LEVEL x SHAPE
          This is learnable and is what the gradient-boosting model predicts.
 
 Evaluation:
+  - realistic use (headline): the 30 days just before a date predict the next 14 days,
+    as a bill or as daily readings; rolling dates; unseen buildings
   - unseen buildings (GroupKFold by building) and unseen sites (GroupKFold by site)
   - without a bill: model vs category / category x month medians
   - with a 30-day bill: model vs "repeat the 30-day average" and a
@@ -46,7 +48,7 @@ METRICS_OUT = os.path.join(REPO, "reports", "nonresidential_metrics.json")
 SEED = 42
 N_FOLDS = 5
 CALIBRATION_DAYS = 30
-MODEL_VERSION = "nonresidential-1.0.0"
+MODEL_VERSION = "nonresidential-1.1.0"
 SHAPE = "shape"   # log(kWh/m2) minus the building's mean log(kWh/m2)
 
 
@@ -169,6 +171,59 @@ def cross_validate(df, group_col, label):
     return res
 
 
+BILL_DAYS, HORIZON, READ_BLEND = 30, 14, 0.5
+
+
+def recent_shape(window, s_col="s"):
+    """Level factor and the building's own weekday pattern, learned from recent days."""
+    k = window["kwh_per_sqm"].sum() / window[s_col].sum()
+    r = (window["kwh_per_sqm"] / (window[s_col] * k)).groupby(window.index.dayofweek).agg(["mean", "size"])
+    corr = (1 + (r["mean"] - 1) * r["size"] / (r["size"] + 2)).reindex(range(7)).fillna(1.0)
+    return k, corr
+
+
+def realistic_eval(df):
+    """How the app is used: the 30 days just before a date (as a bill, or as daily readings)
+    predict the next 14 days. Rolling dates every 28 days, unseen buildings only."""
+    print(f"\n--- realistic use: {BILL_DAYS}-day history -> next {HORIZON} days, unseen buildings ---")
+    df = add_shape(df)
+    df["s"] = np.nan
+    for tr, te in GroupKFold(n_splits=N_FOLDS).split(df, groups=df["building_id"]):
+        m = make_model().fit(df.iloc[tr][P.FEATURES], df.iloc[tr][SHAPE])
+        df.loc[df.index[te], "s"] = np.exp(m.predict(df.iloc[te][P.FEATURES]))
+    parts = []
+    for b, g in df.groupby("building_id", sort=False):
+        g = g.set_index("date").sort_index()
+        for D in pd.date_range(g.index.min() + pd.Timedelta(days=BILL_DAYS), g.index.max() - pd.Timedelta(days=HORIZON - 1), freq="28D"):
+            w = g.loc[D - pd.Timedelta(days=BILL_DAYS): D - pd.Timedelta(days=1)]
+            f = g.loc[D: D + pd.Timedelta(days=HORIZON - 1)]
+            if len(w) < 20 or len(f) < 10:
+                continue
+            k, corr = recent_shape(w)
+            bill = f["s"].to_numpy() * k
+            model_r = bill * corr.reindex(f.index.dayofweek).to_numpy()
+            back = pd.to_timedelta(7 * ((f.index - D).days // 7 + 1), unit="D")   # last week BEFORE D only
+            naive = (g["kwh_per_sqm"].reindex(f.index - back) * f["s"].to_numpy() / g["s"].reindex(f.index - back)).to_numpy()
+            readings = np.where(np.isnan(naive), model_r, READ_BLEND * model_r + (1 - READ_BLEND) * naive)
+            parts.append(pd.DataFrame({"b": b, "cat": g["category"].iloc[0], "o": D, "h": (f.index - D).days,
+                                       "y": f["kwh_per_sqm"].to_numpy(), "flat": w["kwh_per_sqm"].mean(),
+                                       "bill": bill, "readings": readings}))
+    R = pd.concat(parts, ignore_index=True)
+    out = {"buildings": int(R["b"].nunique()), "forecast_days": len(R)}
+    for c in ["flat", "bill", "readings"]:
+        wk = R[R["h"] < 7].groupby(["b", "o"]).agg(a=("y", "sum"), p=(c, "sum"))
+        out[c] = {"wape": float(np.abs(R["y"] - R[c]).sum() / R["y"].sum()),
+                  "week_total_median_ape": float(np.median(np.abs(wk["p"] - wk["a"]) / wk["a"]))}
+        print(f"  {c:9s} daily WAPE {out[c]['wape']:6.1%}   7-day total median error {out[c]['week_total_median_ape']:6.1%}")
+    bands = {}
+    for cat, g in R.groupby("cat"):
+        bands[cat] = {m: [float(v) for v in (g["y"] / g[m]).quantile([0.1, 0.9])] for m in ("bill", "readings")}
+        bands[cat]["wape"] = {m: float(np.abs(g["y"] - g[m]).sum() / g["y"].sum()) for m in ("flat", "bill", "readings")}
+        bands[cat]["buildings"] = int(g["b"].nunique())
+    out["per_category"] = bands
+    return out
+
+
 def print_results(res):
     nb, wb = res["no_bill"], res["with_30day_bill"]
     print(f"\n{'WITHOUT a bill':34s} {'WAPE':>7s} {'R2(log)':>8s} {'annual err':>11s}")
@@ -198,10 +253,9 @@ def main():
 
     metrics["cv_unseen_buildings"] = r = cross_validate(df, "building_id", "buildings")
     print_results(r)
-    bands = {c: [v["ratio_p10"], v["ratio_p90"]] for c, v in r["per_category_with_bill"].items()}
-    bill_wape = {c: v["bill_model"] for c, v in r["per_category_with_bill"].items()}
     metrics["cv_unseen_sites"] = r = cross_validate(df, "site_id", "sites")
     print_results(r)
+    metrics["realistic_use"] = real = realistic_eval(df)
 
     print("\n--- final model on all data ---")
     full = add_shape(df)
@@ -222,9 +276,12 @@ def main():
                                   for c, g in df.groupby("category", observed=True)},
         "buildings_per_category": {c: int(g["building_id"].nunique())
                                    for c, g in df.groupby("category", observed=True)},
-        # with a bill: forecast x [p10, p90] gives an 80% range, from unseen-building CV
-        "bill_error_band": bands,
-        "bill_wape_by_category": bill_wape,
+        # forecast x [p10, p90] gives an 80% range; from the realistic-use evaluation on unseen buildings
+        "bill_error_band": {c: v["bill"] for c, v in real["per_category"].items()},
+        "readings_error_band": {c: v["readings"] for c, v in real["per_category"].items()},
+        "bill_wape_by_category": {c: v["wape"]["bill"] for c, v in real["per_category"].items()},
+        "readings_wape_by_category": {c: v["wape"]["readings"] for c, v in real["per_category"].items()},
+        "readings_blend": READ_BLEND,
         "trained_on": str(date.today()),
     }
     os.makedirs(os.path.dirname(MODEL_OUT), exist_ok=True)

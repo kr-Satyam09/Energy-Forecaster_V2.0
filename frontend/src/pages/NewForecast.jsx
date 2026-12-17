@@ -7,7 +7,7 @@ import { Icon, PlaceSearch } from '../components/ui.jsx'
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d) }
 const TODAY = iso(new Date())
-const STEPS = ['Building', 'Place', 'Days', 'Bill']
+const STEPS = ['Building', 'Place', 'Days', 'Recent use']
 
 export function useRun() {
   // Runs the request while the node map plays; shows the result when both have finished.
@@ -27,7 +27,7 @@ export function useRun() {
 export default function NewForecast() {
   const { meta } = useAuth()
   const [step, setStep] = useState(0)
-  const [f, setF] = useState({ category: '', area: '', year: '', place: null, start: TODAY, days: 7, hasBill: false, kwh: '', bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
+  const [f, setF] = useState({ category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   const run = useRun()
   const [stepErr, setStepErr] = useState('')
@@ -36,7 +36,9 @@ export default function NewForecast() {
     if (i === 0 && !f.category) return 'Choose a building type.'
     if (i === 0 && !(Number(f.area) >= 10)) return 'Enter the floor area in square metres (at least 10).'
     if (i === 1 && !f.place) return 'Search for your city and pick it from the list.'
-    if (i === 3 && f.hasBill && !(Number(f.kwh) > 0)) return 'Enter the kWh (units) from your bill.'
+    if (i === 3 && f.extra === 'bill' && !(Number(f.kwh) > 0)) return 'Enter the kWh (units) from your bill.'
+    if (i === 3 && f.extra === 'readings' && (readings.length < 14 || readings.length > 31)) return `Enter 14 to 31 daily readings. You have ${readings.length}.`
+    if (i === 3 && f.extra === 'readings' && readings.some(v => !(v >= 0))) return 'Each reading must be a number of 0 or more.'
     return ''
   }
   const next = () => { const e = check(step); setStepErr(e); if (!e) setStep(s => s + 1) }
@@ -44,21 +46,24 @@ export default function NewForecast() {
   const submit = () => {
     const e = check(3); setStepErr(e); if (e) return
     const body = { category: f.category, floor_area_m2: Number(f.area), year_built: f.year ? Number(f.year) : null, location: f.place, start_date: f.start, days: Number(f.days),
-      bill: f.hasBill ? { kwh: Number(f.kwh), start_date: f.bs, end_date: f.be } : null }
+      bill: f.extra === 'bill' ? { kwh: Number(f.kwh), start_date: f.bs, end_date: f.be } : null,
+      readings: f.extra === 'readings' ? { end_date: f.rEnd, kwh: readings } : null }
     run.start(() => api('/api/forecast', { method: 'POST', body }))
   }
 
+  const readings = f.readText.split(/[\s,;]+/).filter(Boolean).map(Number)
+  const calibrated = f.extra !== 'none'
   const inputs = [
     { id: 'type', label: 'Building type', value: f.category || '—', feeds: 'both' },
     { id: 'area', label: 'Floor area', value: f.area ? `${fmt(f.area)} m²` : '—', feeds: 'level' },
     { id: 'wx', label: `Weather, ${f.days} days`, value: f.place?.label.split(',')[0] || '—', feeds: 'shape' },
     { id: 'cal', label: 'Calendar', value: 'Mon to Sun', feeds: 'shape' },
-    { id: 'bill', label: 'Your bill', value: f.hasBill && f.kwh ? `${fmt(f.kwh)} kWh` : 'Not added', feeds: 'level', optional: true },
+    { id: 'bill', label: f.extra === 'readings' ? 'Your readings' : 'Your bill', value: f.extra === 'bill' && f.kwh ? `${fmt(f.kwh)} kWh` : f.extra === 'readings' ? `${readings.length} days` : 'Not added', feeds: 'level', optional: true },
   ]
 
   if (run.phase === 'computing') return (
-    <div className="page"><Computing inputs={inputs} bill={f.hasBill} done={run.done}
-      steps={[`Fetching weather for ${f.place?.label.split(',')[0]}`, f.hasBill ? 'Matching your bill and weekday pattern' : 'Applying the typical level and weekday pattern', 'Your forecast is ready']} /></div>
+    <div className="page"><Computing inputs={inputs} bill={calibrated} done={run.done}
+      steps={[`Fetching weather for ${f.place?.label.split(',')[0]}`, f.extra === 'readings' ? 'Learning your building’s weekly rhythm' : f.extra === 'bill' ? 'Matching your bill and weekday pattern' : 'Applying the typical level and weekday pattern', 'Your forecast is ready']} /></div>
   )
   if (run.phase === 'result') return (
     <div className="page">
@@ -69,7 +74,7 @@ export default function NewForecast() {
 
   return (
     <div className="page rise">
-      <div className="page-head"><h1 className="page-title">Forecast my building</h1><p className="mute">Four short steps. Only the bill is optional.</p></div>
+      <div className="page-head"><h1 className="page-title">Forecast my building</h1><p className="mute">Four short steps. The last one is optional.</p></div>
       <ol className="stepper" aria-label="Steps">{STEPS.map((s, i) => (
         <li key={s} className={i === step ? 'now' : i < step ? 'done' : ''}><button type="button" onClick={() => i < step && setStep(i)} disabled={i > step}>
           <span className="sn">{i < step ? <Icon name="check" size={16} /> : i + 1}</span>{s}</button></li>))}</ol>
@@ -98,13 +103,24 @@ export default function NewForecast() {
           </div>
         </>}
         {step === 3 && <>
-          <h2>Do you have a recent electricity bill?</h2>
-          <p className="mute">Optional, but it makes the biggest difference: typical error drops from about 58% to about 25%.</p>
-          <div className="switch big" role="group" aria-label="Bill">
-            <button type="button" aria-pressed={!f.hasBill} onClick={() => set('hasBill', false)}>No, skip this</button>
-            <button type="button" aria-pressed={f.hasBill} onClick={() => set('hasBill', true)}>Yes, add my bill</button>
+          <h2>Do you know how much it used recently?</h2>
+          <p className="mute">Optional, but it makes the biggest difference. Typical daily error drops from about 58% to about 13% with last month’s bill, or about 11% with daily readings.</p>
+          <div className="switch big" role="group" aria-label="Recent usage">
+            <button type="button" aria-pressed={f.extra === 'none'} onClick={() => set('extra', 'none')}>No, skip this</button>
+            <button type="button" aria-pressed={f.extra === 'bill'} onClick={() => set('extra', 'bill')}>Add my bill</button>
+            <button type="button" aria-pressed={f.extra === 'readings'} onClick={() => set('extra', 'readings')}>Add daily readings</button>
           </div>
-          {f.hasBill && <div className="row3">
+          {f.extra === 'readings' && <div className="readings-box">
+            <label className="field"><span>Daily readings in kWh, oldest first</span>
+              <textarea id="readings" value={f.readText} onChange={e => set('readText', e.target.value)} placeholder={'One number per line, or separated by commas. For example:\n1040, 1065, 1012, 998, 1050, 640, 560, ...'} />
+              <small>14 to 31 days in a row. Take them from a smart meter app, or note the meter reading at the same time each day and subtract.</small></label>
+            <div className="row2">
+              <label className="field"><span>Date of the last reading</span><input id="rend" type="date" value={f.rEnd} min={addDays(TODAY, -60)} max={addDays(TODAY, -1)} onChange={e => set('rEnd', e.target.value)} /></label>
+              <div className="field"><span>{readings.length} {readings.length === 1 ? 'day' : 'days'} entered{readings.length >= 14 && readings.length <= 31 ? ', ready' : ''}</span>
+                {readings.length > 1 && readings.every(v => v >= 0) && <div className="spark" aria-hidden="true">{readings.slice(-31).map((v, i) => <span key={i} style={{ height: `${(v / Math.max(...readings)) * 100}%` }} />)}</div>}</div>
+            </div>
+          </div>}
+          {f.extra === 'bill' && <div className="row3">
             <label className="field"><span>Units used (kWh)</span><input id="kwh" type="number" min="0" step="any" inputMode="decimal" value={f.kwh} onChange={e => set('kwh', e.target.value)} />
               <small>On most bills this is called “units consumed”. 1 unit = 1 kWh.</small></label>
             <label className="field"><span>Bill from</span><input id="bs" type="date" value={f.bs} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('bs', e.target.value)} /></label>

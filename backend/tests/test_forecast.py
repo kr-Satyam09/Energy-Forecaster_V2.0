@@ -156,3 +156,41 @@ def test_history_is_private_to_each_user(app_factory):
 
 def test_history_requires_sign_in(client):
     assert client.get("/api/forecasts").status_code == 401
+
+
+def readings_body(n=28, end_offset=1, kwh=None):
+    vals = kwh or [1000 if (i % 7) < 5 else 600 for i in range(n)]
+    return {"end_date": str(today() - dt.timedelta(days=end_offset)), "kwh": vals}
+
+
+def test_readings_mode_follows_the_buildings_weekly_pattern(client):
+    register(client)
+    r = client.post("/api/forecast", json=forecast_body(days=14, readings=readings_body()))
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["mode"] == "readings"
+    lo, hi = client.app.state.predictor.read_band["Office"]
+    d = out["days"][0]
+    assert d["low"] == pytest.approx(d["kwh"] * lo, rel=0.01) and d["high"] == pytest.approx(d["kwh"] * hi, rel=0.01)
+    # readings had a clear weekly rhythm (1000 on 5 days, 600 on 2): the forecast should keep it
+    vals = sorted(x["kwh"] for x in out["days"][:7])
+    assert vals[-1] / vals[0] > 1.3
+    assert 550 < np.mean([x["kwh"] for x in out["days"]]) < 1100
+
+
+@pytest.mark.parametrize("bad", [
+    readings_body(n=10),                                  # too few days
+    readings_body(n=40),                                  # too many
+    readings_body(end_offset=0),                          # ends today
+    readings_body(kwh=[0] * 20),                          # all zero
+    readings_body(kwh=[-5] + [100] * 19),                 # negative
+])
+def test_invalid_readings_rejected(client, bad):
+    register(client)
+    assert client.post("/api/forecast", json=forecast_body(readings=bad)).status_code == 422
+
+
+def test_bill_and_readings_together_rejected(client):
+    register(client)
+    bill = {"kwh": 30000, "start_date": str(today() - dt.timedelta(days=40)), "end_date": str(today() - dt.timedelta(days=11))}
+    assert client.post("/api/forecast", json=forecast_body(bill=bill, readings=readings_body())).status_code == 422
