@@ -19,6 +19,7 @@ const P = {
   eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  plug: 'M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
 }
@@ -172,13 +173,13 @@ export function DailyChart({ days }) {
 /* ---------- monthly bars for a yearly plan ---------- */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export function MonthBars({ months }) {
-  const max = Math.max(...months.map(m => m.high))
+  const max = Math.max(1, ...months.map(m => m.high ?? m.kwh))
   return (
-    <div className="mbars" role="img" aria-label="Estimated electricity per month with likely range">
+    <div className="mbars" role="img" aria-label="Estimated electricity per month">
       {months.map((m, i) => (
-        <div key={m.month} className="mbar" title={`${MONTHS[m.month - 1]}: ${fmt(m.kwh)} kWh (likely ${fmt(m.low)} to ${fmt(m.high)})`}>
+        <div key={m.month} className="mbar" title={`${MONTHS[m.month - 1]}: ${fmt(m.kwh)} kWh${m.low != null ? ` (likely ${fmt(m.low)} to ${fmt(m.high)})` : ''}${m.temp_mean != null ? `, average ${m.temp_mean}°C, humidity ${m.humidity}%` : ''}`}>
           <div className="mtrack">
-            <div className="mrange" style={{ bottom: `${(m.low / max) * 100}%`, height: `${((m.high - m.low) / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />
+            {m.low != null && <div className="mrange" style={{ bottom: `${(m.low / max) * 100}%`, height: `${((m.high - m.low) / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />}
             <div className="mfill" style={{ height: `${(m.kwh / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />
           </div>
           <span className="mlab">{MONTHS[m.month - 1]}</span>

@@ -5,13 +5,13 @@ import { Icon } from '../components/ui.jsx'
 
 export function HistoryRow({ it }) {
   const when = new Date(it.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-  const plan = it.kind === 'plan'
+  const plan = it.kind === 'plan', appl = it.kind === 'appliance'
   return (
     <Link to={`/app/history/${it.id}`} className="hrow">
-      <span className={'mode-ic sm ' + (plan ? 'cyan' : 'amber')}><Icon name={plan ? 'plan' : 'bolt'} size={18} /></span>
-      <span className="hmain"><b>{it.category}{it.location ? `, ${it.location.split(',')[0]}` : ''}</b>
-        <small className="mute">{plan ? 'Yearly plan' : `${it.days}-day forecast${it.used_bill ? ' with bill' : ''}`}, {fmt(it.floor_area_m2)} m², {when}</small></span>
-      <span className="hval narrow">{plan ? `${fmt(it.total_kwh / 1000)} MWh/yr` : `${fmt(it.total_kwh)} kWh`}</span>
+      <span className={'mode-ic sm ' + (plan || appl ? 'cyan' : 'amber')}><Icon name={appl ? 'plug' : plan ? 'plan' : 'bolt'} size={18} /></span>
+      <span className="hmain"><b>{it.category}{it.location ? `, ${appl ? it.location : it.location.split(',')[0]}` : ''}</b>
+        <small className="mute">{appl ? 'Appliance estimate' : plan ? 'Yearly plan' : `${it.days}-day forecast${it.used_bill ? ' with your usage' : ''}`}{it.floor_area_m2 ? `, ${fmt(it.floor_area_m2)} m²` : ''}, {when}</small></span>
+      <span className="hval narrow">{plan || appl ? `${fmt(it.total_kwh)} kWh/yr` : `${fmt(it.total_kwh)} kWh`}</span>
     </Link>
   )
 }
@@ -28,7 +28,7 @@ export default function History() {
     <div className="page rise">
       <div className="page-head"><h1 className="page-title">History</h1><p className="mute">Every forecast and plan you have made. Only you can see these.</p></div>
       <div className="switch" role="group" aria-label="Filter">
-        {[['all', 'All'], ['forecast', 'Forecasts'], ['plan', 'Plans']].map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
+        {[['all', 'All'], ['forecast', 'Forecasts'], ['plan', 'Plans'], ['appliance', 'Appliances']].map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
       </div>
       {err && <p className="err">{err}</p>}
       {data === null && !err ? <p className="mute">Loading…</p> : items.length === 0 ? (

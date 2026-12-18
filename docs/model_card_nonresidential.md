@@ -151,6 +151,15 @@ The first 30 days of each test building are used as its "bill". Results are scor
 - **Small categories are uncertain.** Retail & food (16 buildings), Industrial & storage (24) and
   Healthcare (26) have few buildings, so their numbers are noisy.
 
+## Hourly profiles
+
+`ml/nonresidential/build_hourly_profiles.py` turns the hourly meters into a typical day for each
+category. For every complete day it works out each hour's share of the day's total, averages these per
+building (weekdays and weekends separately), then takes the median building, with the 25th–75th
+percentile as a band. The app multiplies a forecast day's kWh by these shares. That's a typical
+pattern for the category, not a forecast of this building's hours. Peaks: offices around 14:00,
+dormitories around 21:00, recreation around 18:00.
+
 ## Intended use and limits
 
 - For learning and rough planning. **Not for billing, procurement or engineering decisions.**

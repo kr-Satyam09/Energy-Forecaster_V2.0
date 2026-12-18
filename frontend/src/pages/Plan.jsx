@@ -40,9 +40,10 @@ export default function Plan() {
         <div className="row2">
           <label className="field"><span>Planned floor area (m²)</span><input id="parea" type="number" min="10" inputMode="decimal" value={f.area} onChange={e => set('area', e.target.value)} placeholder="For example 400" />
             <small>{f.area ? `About ${fmt(Number(f.area) * 10.764)} square feet.` : 'Total indoor floor space.'}</small></label>
-          <label className="field"><span>Year it opens <span className="mute">(optional)</span></span><input id="pyear" type="number" min="1800" max={new Date().getFullYear()} value={f.year} onChange={e => set('year', e.target.value)} /></label>
+          <label className="field"><span>Year it opens <span className="mute">(optional)</span></span><input id="pyear" type="number" min="1800" max={new Date().getFullYear() + 5} value={f.year} onChange={e => set('year', e.target.value)} /><small>The year construction finished. Newer buildings often use less energy. Leave it blank if you’re not sure. The model learned from buildings built 1900 to 2016, so later years are treated like 2016.</small></label>
         </div>
         <h2 style={{ marginTop: '1.5rem' }}>Where?</h2>
+        <p className="mute">We use last year’s temperature and humidity for this place, fetched automatically.</p>
         <PlaceSearch value={f.place} onChange={v => set('place', v)} />
         {(err || run.err) && <p className="err" role="alert">{err || run.err}</p>}
         <div className="step-nav"><span /><button className="btn primary big"><Icon name="plan" /> Estimate the year</button></div>

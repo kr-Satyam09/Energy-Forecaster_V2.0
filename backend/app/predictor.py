@@ -5,6 +5,8 @@ Uses the same feature code as training (ml/nonresidential/prepare.py), so traini
 and serving can never drift apart.
 """
 import hashlib
+import json
+import os
 import sys
 
 import joblib
@@ -36,6 +38,13 @@ WEATHER_LABELS = {"temp_mean": "average temperature", "temp_max": "maximum tempe
                   "temp_min": "minimum temperature", "dew_mean": "dew point"}
 
 
+def humidity(temp_c, dew_c):
+    """Relative humidity (%) from temperature and dew point (Magnus formula)."""
+    a, b = 17.625, 243.04
+    rh = 100 * np.exp(a * dew_c / (b + dew_c)) / np.exp(a * temp_c / (b + temp_c))
+    return np.clip(rh, 0, 100)
+
+
 class Predictor:
     def __init__(self, path: str, expected_sha256: str | None = None):
         # joblib files can run code when loaded, so only our own trained file is ever loaded,
@@ -59,6 +68,8 @@ class Predictor:
         self.read_band = b["readings_error_band"]
         self.read_wape = b["readings_wape_by_category"]
         self.blend = b["readings_blend"]
+        hp = os.path.join(os.path.dirname(path), "hourly_profiles.json")   # plain JSON, safe to load
+        self.hourly = json.load(open(hp))["categories"] if os.path.exists(hp) else {}
 
     # ---------- public info ----------
     def confidence(self, cat: str) -> str:
@@ -125,11 +136,13 @@ class Predictor:
                              "mid": shape * sqm * np.exp(lv["0.5"]),
                              "low": shape * sqm * np.exp(lv["0.1"]),
                              "high": shape * sqm * np.exp(lv["0.9"]),
-                             "temp": year_weather["temp_mean"].to_numpy()})
+                             "temp": year_weather["temp_mean"].to_numpy(),
+                             "rh": humidity(year_weather["temp_mean"].to_numpy(), year_weather["dew_mean"].to_numpy())})
         m = days.groupby("month").agg(mid=("mid", "sum"), low=("low", "sum"), high=("high", "sum"),
-                                      temp=("temp", "mean")).reindex(range(1, 13))
+                                      temp=("temp", "mean"), rh=("rh", "mean")).reindex(range(1, 13))
         months = [{"month": int(i), "kwh": round(float(r.mid)), "low": round(float(r.low)),
-                   "high": round(float(r.high)), "temp_mean": round(float(r.temp), 1)} for i, r in m.iterrows()]
+                   "high": round(float(r.high)), "temp_mean": round(float(r.temp), 1),
+                   "humidity": round(float(r.rh))} for i, r in m.iterrows()]
         total = float(days["mid"].sum())
         warnings = self._warnings(category, sqm, year_built, year_weather)
         warnings.append("This is a typical range for a new building of this type and size. Real buildings of the "
@@ -142,7 +155,13 @@ class Predictor:
             "kwh_per_m2_year": round(total / sqm, 1),
             "weather_period": [str(year_weather.index[0]), str(year_weather.index[-1])],
             "warnings": warnings,
+            "hourly": self.hourly.get(category),
         }
+
+    def typical_yearly_per_m2(self, category) -> dict:
+        """Typical yearly kWh per m2 for a category (10th, 50th, 90th percentile building)."""
+        lv = self.level[category]
+        return {k: float(np.exp(lv[q]) * 365) for k, q in (("p10", "0.1"), ("p50", "0.5"), ("p90", "0.9"))}
 
     def _readings(self, category, sqm, year_built, shape, weather, readings, readings_weather):
         """Daily readings: level + this building's own weekday pattern + last week's values,
@@ -201,9 +220,10 @@ class Predictor:
         days = [{
             "date": d.isoformat(), "kwh": round(float(m), 1), "low": round(float(lo), 1),
             "high": round(float(hi), 1), "temp_mean": round(float(t), 1),
-            "temp_min": round(float(tn), 1), "temp_max": round(float(tx), 1),
-        } for d, m, lo, hi, t, tn, tx in zip(weather.index, mid, low, high, weather["temp_mean"],
-                                              weather["temp_min"], weather["temp_max"])]
+            "temp_min": round(float(tn), 1), "temp_max": round(float(tx), 1), "humidity": round(float(rh)),
+        } for d, m, lo, hi, t, tn, tx, rh in zip(weather.index, mid, low, high, weather["temp_mean"],
+                                                  weather["temp_min"], weather["temp_max"],
+                                                  humidity(weather["temp_mean"].to_numpy(), weather["dew_mean"].to_numpy()))]
         return {
             "model_version": self.version, "category": category, "mode": mode,
             "confidence": self.confidence(category), "days": days,
@@ -212,4 +232,5 @@ class Predictor:
             # total's range is the same relative width as a typical day's.
             "total_low": round(float(low.sum()), 1), "total_high": round(float(high.sum()), 1),
             "warnings": warnings,
+            "hourly": self.hourly.get(category),
         }

@@ -18,7 +18,7 @@ from .config import Settings, get_settings
 from .db import Base, make_engine, make_sessionmaker
 from .limiter import limiter
 from .predictor import Predictor
-from .routes import account, admin, auth, forecast
+from .routes import account, admin, appliances, auth, forecast
 from .security import csrf_ok
 
 log = logging.getLogger("app")
@@ -95,7 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         return {"ok": True, "model_version": app.state.predictor.version}
 
-    for r in (auth.router, forecast.router, account.router, admin.router):
+    for r in (auth.router, forecast.router, appliances.router, account.router, admin.router):
         app.include_router(r)
 
     # ---- one-service deploy: serve the built website (added in the frontend step) ----

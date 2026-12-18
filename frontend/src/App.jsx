@@ -15,13 +15,15 @@ const Profile = lazy(() => import('./pages/Profile.jsx'))
 const Settings = lazy(() => import('./pages/Settings.jsx'))
 const Privacy = lazy(() => import('./pages/Privacy.jsx'))
 const Admin = lazy(() => import('./pages/Admin.jsx'))
+const Appliances = lazy(() => import('./pages/Appliances.jsx'))
 
 const NAV = [
   { to: '/app', end: true, icon: 'home', label: 'Home' },
   { to: '/app/forecast', icon: 'bolt', label: 'Forecast' },
   { to: '/app/plan', icon: 'plan', label: 'Plan a building' },
+  { to: '/app/appliances', icon: 'plug', label: 'Appliances' },
   { to: '/app/history', icon: 'clock', label: 'History' },
-  { to: '/app/profile', icon: 'user', label: 'Profile' },
+  { to: '/app/profile', icon: 'user', label: 'Profile', side: true },
 ]
 
 // Clicking a menu item again opens a fresh page (new form), even if you are already on it.
@@ -72,7 +74,7 @@ function AppShell() {
         <Suspense fallback={<Splash />}><Outlet /></Suspense>
       </main>
       <nav className="tabbar" aria-label="Main">
-        {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.label === 'Plan a building' ? 'Plan' : n.label}</span></NavLink>)}
+        {NAV.filter(n => !n.side).map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.label === 'Plan a building' ? 'Plan' : n.label}</span></NavLink>)}
       </nav>
     </div>
   )
@@ -90,6 +92,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="forecast" element={<Fresh page={NewForecast} />} />
         <Route path="plan" element={<Fresh page={Plan} />} />
+        <Route path="appliances" element={<Fresh page={Appliances} />} />
         <Route path="history" element={<History />} />
         <Route path="history/:id" element={<ForecastView />} />
         <Route path="profile" element={<Profile />} />

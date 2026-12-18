@@ -14,11 +14,22 @@ backend/        FastAPI server: sign-in (email + Google), forecasts, yearly plan
 frontend/       React website (Vite): landing, sign-in, app with forecast, plan, history, profile
 ml/
   nonresidential/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
-models/         the deployed model file (other model files stay local)
+models/         the deployed model file and hourly profiles (other model files stay local)
 docs/           model card, security checklist
 reports/        evaluation metrics produced by training
 data/           local only, never committed (raw + processed datasets)
 ```
+
+## What it does
+
+- **Forecast my building:** daily electricity for the next 1–14 days, using live weather (temperature
+  and humidity) for the city. It's calibrated by last month's bill or 2–4 weeks of daily readings if given.
+- **Plan a new building:** a yearly estimate, month by month, from last year's weather.
+- **Appliance planner:** list appliances (watts × hours × days) for any building, including houses and
+  malls. Units per month, a breakdown, and a check against similar real buildings.
+- **Hour by hour:** typical hourly pattern for each building type, learned from the BDG2 hourly meters.
+- **Bill in ₹:** enter the rate per unit (or slabs), fixed charge and tax from your bill. These are kept
+  in your browser, not on the server.
 
 ## Results so far
 

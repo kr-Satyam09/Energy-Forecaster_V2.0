@@ -86,12 +86,12 @@ export default function NewForecast() {
           <div className="row2">
             <label className="field"><span>Floor area (m²)</span><input id="area" type="number" min="10" inputMode="decimal" value={f.area} onChange={e => set('area', e.target.value)} placeholder="For example 2500" />
               <small>{f.area ? `About ${fmt(Number(f.area) * 10.764)} square feet.` : 'Total indoor floor space across all floors.'}</small></label>
-            <label className="field"><span>Year built <span className="mute">(optional)</span></span><input id="year" type="number" min="1800" max={new Date().getFullYear()} value={f.year} onChange={e => set('year', e.target.value)} placeholder="For example 2005" /></label>
+            <label className="field"><span>Year built <span className="mute">(optional)</span></span><input id="year" type="number" min="1800" max={new Date().getFullYear()} value={f.year} onChange={e => set('year', e.target.value)} placeholder="For example 2005" /><small>The year construction finished. Newer buildings often use less energy. Leave it blank if you’re not sure. The model learned from buildings built 1900 to 2016, so later years are treated like 2016.</small></label>
           </div>
         </>}
         {step === 1 && <>
           <h2>Where is it?</h2>
-          <p className="mute">We use this only to fetch the weather.</p>
+          <p className="mute">We fetch the temperature and humidity for this place automatically, for every day of the forecast. You don’t need to enter them.</p>
           <PlaceSearch value={f.place} onChange={v => set('place', v)} />
         </>}
         {step === 2 && <>

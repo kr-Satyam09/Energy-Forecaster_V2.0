@@ -43,6 +43,8 @@ export default function Home() {
           <div className="empty card"><Icon name="clock" size={28} /><div><h3>No forecasts yet</h3><p className="mute">Your forecasts and plans will appear here, so you can come back to them any time.</p></div></div>
         ) : <div className="hist">{recent.items.map(it => <HistoryRow key={it.id} it={it} />)}</div>}
       </section>
+      <Link className="notice info tip appl-link" to="/app/appliances">
+        <Icon name="plug" size={18} /><span>Know which appliances you’ll use? Try the <b>appliance planner</b> for units and the bill, for any building, including homes.</span></Link>
       <div className="notice info tip"><Icon name="info" size={18} /><span>Tip: on most electricity bills, “units consumed” means kWh. One unit is one kWh.</span></div>
     </div>
   )

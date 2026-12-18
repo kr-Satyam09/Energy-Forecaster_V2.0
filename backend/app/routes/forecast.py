@@ -106,6 +106,8 @@ def meta(request: Request):
     m = request.app.state.predictor.meta()
     m["weather_attribution"] = W.ATTRIBUTION
     m["google_sign_in"] = request.app.state.settings.google_enabled
+    from .appliances import EXTRA_TYPES
+    m["appliance_building_types"] = [c["name"] for c in m["categories"]] + EXTRA_TYPES
     m["limits"] = {"max_days": 14, "max_ahead_days": W.MAX_AHEAD_DAYS, "bill_max_past_days": W.MAX_PAST_DAYS}
     return m
 

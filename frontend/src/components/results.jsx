@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { BillPanel, HourlyCurve } from './insights.jsx'
 import { api, fmt } from '../api.js'
 import FlowMap from './FlowMap.jsx'
 import { CountUp, DailyChart, Icon, MonthBars, Notices } from './ui.jsx'
@@ -83,6 +84,8 @@ export function Feedback({ forecastId }) {
 /* ---------- forecast result ---------- */
 export function ForecastResult({ r }) {
   const peak = r.days.reduce((a, d) => (d.kwh > a.kwh ? d : a), r.days[0])
+  const [sel, setSel] = useState(0)
+  const sd = r.days[sel], sdate = new Date(sd.date + 'T00:00:00')
   const dname = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
   return (
     <div className="result rise">
@@ -103,12 +106,17 @@ export function ForecastResult({ r }) {
       </div>
       <div className="card"><DailyChart days={r.days} /><p className="mute small">Line: most likely value. Shaded area: the range we expect 8 times out of 10.</p></div>
       <Notices items={r.warnings} />
-      <div className="daylist">{r.days.map(d => (
-        <div key={d.date} className="day">
+      <p className="weather-note mute small"><Icon name="info" size={16} /> Temperature and humidity{r.location ? ` for ${r.location.split(',')[0]}` : ''} were fetched automatically for each day, so you don’t need to enter them. Pick a day to see its hours.</p>
+      <div className="daylist" role="listbox" aria-label="Days">{r.days.map((d, i) => (
+        <button type="button" role="option" aria-selected={i === sel} key={d.date} className="day" onClick={() => setSel(i)}>
           <b>{new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })}</b>
           <span className="dk">{fmt(d.kwh)} kWh</span>
           <span className="mute narrow">{d.temp_min}° to {d.temp_max}°C</span>
-        </div>))}</div>
+          {d.humidity != null && <span className="mute narrow">Humidity {d.humidity}%</span>}
+        </button>))}</div>
+      <HourlyCurve profile={r.hourly} dayKwh={sd.kwh} weekend={sdate.getDay() === 0 || sdate.getDay() === 6}
+        title={`Hour by hour on ${sdate.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}`} />
+      <BillPanel kind="period" units={r.total_kwh} days={r.days.length} low={r.total_low} high={r.total_high} />
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
       <p className="mute small">{r.weather_attribution}. Model {r.model_version}.</p>
     </div>
@@ -137,10 +145,49 @@ export function PlanResult({ r, area }) {
           <div className="ylabels narrow"><span>{fmt(r.total_low / 1000)} MWh</span><span>{fmt(r.total_kwh / 1000)} MWh</span><span>{fmt(r.total_high / 1000)} MWh</span></div></div>
         <p className="mute small">8 out of 10 similar buildings fall inside this range. Where yours lands depends on how it is run: opening hours, equipment and cooling.</p>
       </div>
-      <div className="card"><h3>Month by month</h3><MonthBars months={r.months} /><p className="mute small">Bars: most likely. Light band: likely range. Based on weather from {r.weather_period?.[0]} to {r.weather_period?.[1]}.</p></div>
+      <div className="card"><h3>Month by month</h3><MonthBars months={r.months} /><p className="mute small">Bars: most likely. Light band: likely range. Based on last year’s temperature and humidity, from {r.weather_period?.[0]} to {r.weather_period?.[1]}, fetched automatically.</p></div>
+      <HourlyCurve profile={r.hourly} dayKwh={r.total_kwh / 365} title="Hour by hour on an average weekday" />
+      <BillPanel kind="year" monthly={r.months.map(m => m.kwh)} />
       <Notices items={r.warnings} />
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
       <p className="mute small">{r.weather_attribution}. Model {r.model_version}.</p>
+    </div>
+  )
+}
+
+/* ---------- appliance planner result ---------- */
+export function ApplianceResult({ r }) {
+  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const peak = r.months.reduce((a, m) => (m.kwh > a.kwh ? m : a), r.months[0])
+  const cc = r.cross_check
+  const span = cc ? Math.max(cc.typical.p90, cc.kwh_per_m2_year) * 1.1 : 1
+  return (
+    <div className="result rise">
+      <div className="res-head">
+        <div><p className="mute">{r.category}{r.title ? `, ${r.title}` : ''}</p><h2>Appliance estimate</h2></div>
+        <div className="badges"><span className="badge amber">From your appliance list</span></div>
+      </div>
+      <div className="kpis">
+        <div className="kpi main"><span>Units per year</span><b><CountUp value={r.total_kwh} /> <small>kWh</small></b><em className="mute">about {fmt(r.total_kwh / 12)} a month</em></div>
+        <div className="kpi"><span>Highest month</span><b>{MONTH[peak.month - 1]}</b><em className="mute">{fmt(peak.kwh)} kWh</em></div>
+        <div className="kpi"><span>Biggest user</span><b className="kpi-text">{r.breakdown[0]?.name}</b><em className="mute">{Math.round((r.breakdown[0]?.share || 0) * 100)}% of the year</em></div>
+      </div>
+      <div className="card"><h3>Month by month</h3><MonthBars months={r.months} /></div>
+      <div className="card"><h3>Where the units go</h3>
+        <div className="hbars">{r.breakdown.map(b => (
+          <div key={b.name} className="hbar"><span>{b.qty > 1 ? `${b.qty} × ` : ''}{b.name}</span><div><i style={{ width: `${b.share * 100}%` }} /></div><b>{fmt(b.kwh_year)}</b></div>))}</div>
+        <p className="mute small">Units a year for each appliance.</p>
+      </div>
+      {cc && <div className="card range-card">
+        <h3>Compared with similar real buildings</h3>
+        <div className="yrange"><div className="ybar"><span className="ymid" style={{ left: `${Math.min(cc.kwh_per_m2_year / span, 1) * 100}%` }} />
+          <span className="yband" style={{ left: `${(cc.typical.p10 / span) * 100}%`, width: `${((cc.typical.p90 - cc.typical.p10) / span) * 100}%` }} /></div>
+          <div className="ylabels narrow"><span>Yours: {fmt(cc.kwh_per_m2_year)} kWh per m² a year</span><span>Typical {fmt(cc.typical.p10)} to {fmt(cc.typical.p90)}</span></div></div>
+        <div className={'notice' + (cc.position === 'within' ? ' info' : '')}><Icon name={cc.position === 'within' ? 'check' : 'alert'} size={18} /><span>{cc.message}</span></div>
+      </div>}
+      <BillPanel kind="year" monthly={r.months.map(m => m.kwh)} />
+      <Notices items={r.warnings} />
+      {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
     </div>
   )
 }

@@ -9,7 +9,7 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 | 2 | IDOR / BOLA | Done, tested | Forecasts and feedback are checked against the signed-in user. Others' items return 404 |
 | 3 | Exposed API keys | Done | No keys in code. Secrets come only from environment variables. Gitleaks runs on every push. Open-Meteo needs no key |
 | 4 | Price manipulation | Not applicable | Free project, no payments |
-| 5 | Negative quantity | Done, tested | All numbers have bounds (floor area 10–500,000 m², bill > 0, days 1–14) |
+| 5 | Negative quantity | Done, tested | All numbers have bounds (floor area 10–500,000 m², bill > 0, days 1–14, readings 0–10M kWh, appliance watts > 0, hours 0–24, months 1–12, at most 60 appliances) |
 | 6 | Fake payment | Not applicable | No payments |
 | 7 | Coupon abuse | Not applicable | No coupons |
 | 8 | Privilege escalation | Done, tested | Role is never accepted from input. Admin comes only from a Google-verified email in `ADMIN_EMAILS`, or from `backend/scripts/make_admin.py`, which needs server access. No default admin account or password exists |
@@ -42,6 +42,7 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 - **Forecasts and plans:** inputs and results, so users can see their history. Sign-in is required.
   Locations are rounded to about 100 m.
 - **Profile picture:** a link to the Google photo (only `lh3.googleusercontent.com` is accepted), or the number of a built-in design.
+- **Appliance plans:** the appliance list and result. Electricity rates for the bill are kept only in the user's browser.
 - **Feedback:** rating, actual kWh, comment. Used for training only if the user ticks the opt-in box.
 - Users can download all their data (`GET /api/account/export`) and delete their account with everything in it (`DELETE /api/account`).
 
