@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, fmt } from '../api.js'
-import { Icon } from '../components/ui.jsx'
+import { Icon, Skeleton } from '../components/ui.jsx'
+import Watt from '../components/Watt.jsx'
 
 export function HistoryRow({ it }) {
   const when = new Date(it.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -31,8 +32,8 @@ export default function History() {
         {[['all', 'All'], ['forecast', 'Forecasts'], ['plan', 'Plans'], ['appliance', 'Appliances']].map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
       </div>
       {err && <p className="err">{err}</p>}
-      {data === null && !err ? <p className="mute">Loading…</p> : items.length === 0 ? (
-        <div className="empty card"><Icon name="clock" size={28} /><div><h3>Nothing here yet</h3><p className="mute">Run a forecast or a plan and it will be saved here.</p>
+      {data === null && !err ? <Skeleton rows={4} /> : items.length === 0 ? (
+        <div className="empty card"><Watt mood="look" size={64} /><div><h3>Nothing here yet</h3><p className="mute">Run a forecast or a plan and it will be saved here.</p>
           <div className="cta"><Link className="btn primary" to="/app/forecast">Forecast a building</Link><Link className="btn ghost" to="/app/plan">Plan a building</Link></div></div></div>
       ) : <div className="hist">{items.map(it => <HistoryRow key={it.id} it={it} />)}</div>}
       {data && data.total > PAGE && <div className="pager">

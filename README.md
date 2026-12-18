@@ -15,7 +15,7 @@ frontend/       React website (Vite): landing, sign-in, app with forecast, plan,
 ml/
   nonresidential/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
 models/         the deployed model file and hourly profiles (other model files stay local)
-docs/           model card, security checklist
+docs/           model card, security checklist, appliance data sources
 reports/        evaluation metrics produced by training
 data/           local only, never committed (raw + processed datasets)
 ```
@@ -25,9 +25,18 @@ data/           local only, never committed (raw + processed datasets)
 - **Forecast my building:** daily electricity for the next 1–14 days, using live weather (temperature
   and humidity) for the city. It's calibrated by last month's bill or 2–4 weeks of daily readings if given.
 - **Plan a new building:** a yearly estimate, month by month, from last year's weather.
-- **Appliance planner:** list appliances (watts × hours × days) for any building, including houses and
-  malls. Units per month, a breakdown, and a check against similar real buildings.
+- **Appliance planner:** choose appliances the way you would in a shop (an AC's size and BEE star
+  rating, a fridge's litres, a TV's screen size). No watts to type, except for lights. Works for any
+  building, including houses and malls. Units per month, a breakdown, a "which star rating saves more"
+  comparison in units and ₹, and a check against similar real buildings. Every figure is sourced in
+  [`docs/appliance_sources.md`](docs/appliance_sources.md).
+- **Charts:** daily forecasts as a line with a likely-range band; month by month as bars for units
+  with the ₹ bill (or temperature) as a line on a second axis; hour by hour as a smooth curve.
 - **Hour by hour:** typical hourly pattern for each building type, learned from the BDG2 hourly meters.
+- **Accounts:** email and password or Google, change password, sign out of all devices,
+  and download or delete your data. There is no email reset link on purpose: emailing any user
+  needs a paid, verified domain, and this is a free student project. Forgotten passwords are
+  covered by Google sign-in or by the admin (see below).
 - **Bill in ₹:** enter the rate per unit (or slabs), fixed charge and tax from your bill. These are kept
   in your browser, not on the server.
 
@@ -67,6 +76,23 @@ npm install                   # first time only
 npm run dev                   # open http://localhost:5173
 ```
 
+## Tests
+
+```
+cd backend && python -m pytest            # API, security, migrations (113 tests)
+cd frontend && npm test                   # bill maths
+cd frontend && npm run build && python e2e/serve.py    # then, in a second terminal:
+cd frontend && npm run e2e                # browser walk-through + accessibility check
+```
+
+All of these run on GitHub on every push.
+
+## Database changes
+
+The API upgrades the database itself on start-up (Alembic, in `backend/migrations/`). To change a
+table: edit `app/models.py`, then add a migration with `alembic revision -m "what changed"` and write
+the change in it. A test fails if the models and migrations ever disagree.
+
 ## Admin access
 
 There is no built-in admin account or password. Create a normal account on the website, then
@@ -79,6 +105,18 @@ python scripts/make_admin.py you@example.com --remove   # remove admin
 ```
 
 In production, admins can also be set with `ADMIN_EMAILS` (only for emails verified by Google sign-in).
+
+## Someone forgot their password
+
+Google accounts never need this. For an email-and-password account, the admin sets a temporary
+password from the server side. It is typed at a hidden prompt, never on the command line:
+
+```
+cd backend
+python scripts/reset_password.py user@example.com
+```
+
+Their devices are all signed out. Ask them to change the password in Settings after signing in.
 
 ## Backend setup and tests
 

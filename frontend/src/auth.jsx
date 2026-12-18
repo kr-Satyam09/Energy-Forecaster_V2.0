@@ -21,7 +21,8 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => setUser(await api('/api/auth/login', { method: 'POST', body: { email, password } }))
   const register = async (email, password, display_name) =>
     setUser(await api('/api/auth/register', { method: 'POST', body: { email, password, display_name: display_name || null } }))
-  const logout = async () => { try { await api('/api/auth/logout', { method: 'POST' }) } finally { setUser(null) } }
+  // A full reload after signing out: no redirect race, and nothing from the session stays in memory.
+  const logout = async () => { try { await api('/api/auth/logout', { method: 'POST' }) } finally { window.location.assign('/') } }
 
   return <Ctx.Provider value={{ user, setUser, meta, refresh, login, register, logout }}>{children}</Ctx.Provider>
 }

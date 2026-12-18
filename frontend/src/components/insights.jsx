@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmt } from '../api.js'
 import { DEFAULT_TARIFF, loadTariff, periodBill, rupees, saveTariff, tariffReady, yearBills } from '../tariff.js'
 import { Icon } from './ui.jsx'
@@ -41,11 +41,24 @@ function TariffForm({ t, set }) {
   )
 }
 
+/* The rates live on this device only. Every part of the page that shows ₹ shares them,
+   so the month chart and the star comparison update as soon as rates are typed. */
+const TARIFF_EVENT = 'ef-tariff-change'
+export function useTariff() {
+  const [t, setT] = useState(loadTariff)
+  useEffect(() => {
+    const on = e => setT(e.detail)
+    window.addEventListener(TARIFF_EVENT, on)
+    return () => window.removeEventListener(TARIFF_EVENT, on)
+  }, [])
+  const set = n => { saveTariff(n); window.dispatchEvent(new CustomEvent(TARIFF_EVENT, { detail: n })) }
+  return [t, set, tariffReady(t)]
+}
+
 /* kind: 'period' (units over `days`, with optional low/high), or 'year' (12 monthly units) */
 export function BillPanel({ kind, units, days, low, high, monthly }) {
-  const [t, setT] = useState(loadTariff)
+  const [t, set] = useTariff()
   const [open, setOpen] = useState(tariffReady(loadTariff()))
-  const set = n => { setT(n); saveTariff(n) }
   const ready = tariffReady(t)
   let summary = null
   if (ready && kind === 'period') {
@@ -59,13 +72,10 @@ export function BillPanel({ kind, units, days, low, high, monthly }) {
       </div>)
   } else if (ready && kind === 'year') {
     const y = yearBills(monthly, t)
-    const maxM = Math.max(...y.months.map(m => m.total), 1)
-    const M = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
     summary = (
       <div className="bill-out">
         <div className="bill-big"><span className="mute">Estimated bills for a year</span><b>{rupees(y.total)}</b><em className="mute">about {rupees(y.total / 12)} a month on average</em></div>
-        <div className="bill-months" aria-label="Bill per month">{y.months.map((m, i) => (
-          <div key={i} title={`${rupees(m.total)}`}><i style={{ height: `${(m.total / maxM) * 100}%` }} /><span>{M[i]}</span></div>))}</div>
+        <p className="mute small">The line on the month-by-month chart above now shows each month’s bill.</p>
       </div>)
   }
   return (
@@ -82,6 +92,41 @@ export function BillPanel({ kind, units, days, low, high, monthly }) {
 }
 
 /* ---------- hour-by-hour curve for one day ---------- */
+const short = h => (h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`)
+function HourChart({ vals, lo, hi, max, at, onHover }) {
+  const box = useRef(null)
+  const [w, setW] = useState(640)
+  useLayoutEffect(() => { setW(box.current.clientWidth || 640); const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect() }, [])
+  const h = 210, pl = 40, pr = 12, pt = 24, pb = 26
+  const X = i => pl + i * (w - pl - pr) / 23
+  const Y = v => pt + (1 - v / max) * (h - pt - pb)
+  // smooth curve through the points (Catmull-Rom turned into Bézier pieces)
+  const smooth = pts => pts.reduce((d, p, i, a) => {
+    if (i === 0) return `M${p[0]},${p[1]}`
+    const p0 = a[i - 2] || a[i - 1], p1 = a[i - 1], p3 = a[i + 1] || p
+    const c1 = [p1[0] + (p[0] - p0[0]) / 6, p1[1] + (p[1] - p0[1]) / 6], c2 = [p[0] - (p3[0] - p1[0]) / 6, p[1] - (p3[1] - p1[1]) / 6]
+    return `${d} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p[0]},${p[1]}`
+  }, '')
+  const top = smooth(hi.map((v, i) => [X(i), Y(v)]))
+  const bottom = smooth(lo.map((v, i) => [X(i), Y(v)]).reverse()).replace(/^M/, 'L')
+  const ticks = [0, 0.5, 1].map(k => max * k)
+  return (
+    <div ref={box} className="chart hchart" onMouseLeave={() => onHover(null)}>
+      <svg width={w} height={h} aria-hidden="true">
+        <defs><linearGradient id="hbandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--cyan)" stopOpacity=".26" /><stop offset="1" stopColor="var(--cyan)" stopOpacity=".05" /></linearGradient></defs>
+        {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
+          <text x={pl - 6} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t, t < 10 && t > 0 ? 1 : 0)}</text></g>)}
+        <path d={`${top} ${bottom} Z`} fill="url(#hbandg)" className="grow" />
+        <path d={smooth(vals.map((v, i) => [X(i), Y(v)]))} fill="none" stroke="var(--cyan)" strokeWidth="2.5" strokeLinecap="round" pathLength="1" className="draw" />
+        <line x1={X(at)} x2={X(at)} y1={pt} y2={h - pb} stroke="var(--amber)" strokeDasharray="3 4" opacity=".7" />
+        <circle cx={X(at)} cy={Y(vals[at])} r="5.5" fill="var(--bg)" stroke="var(--amber)" strokeWidth="2.5" />
+        {vals.map((_, i) => i % 3 === 0 && <text key={i} x={X(i)} y={h - 6} textAnchor="middle" className="ax">{short(i)}</text>)}
+        <text x={pl - 6} y={8} textAnchor="end" className="ax">kWh</text>
+        {vals.map((_, i) => <rect key={'r' + i} x={X(i) - (w - pl - pr) / 46} y={pt} width={(w - pl - pr) / 23} height={h - pt - pb} fill="transparent" onMouseEnter={() => onHover(i)} />)}
+      </svg>
+    </div>
+  )
+}
 const hourLabel = h => `${((h + 11) % 12) + 1} ${h < 12 ? 'am' : 'pm'}`
 export function HourlyCurve({ profile, dayKwh, title, weekend }) {
   const [hover, setHover] = useState(null)
@@ -96,15 +141,8 @@ export function HourlyCurve({ profile, dayKwh, title, weekend }) {
   return (
     <div className="card hourly">
       <div className="sec-head"><h3>{title}</h3><span className="mute small">Typical pattern for this building type</span></div>
-      <div className="hbars24" role="img" aria-label={`Busiest hour ${hourLabel(peak)}, about ${fmt(vals[peak])} kWh`}>
-        {vals.map((v, h) => (
-          <div key={h} className={'hb' + (h === H ? ' on' : '')} onMouseEnter={() => setHover(h)} onFocus={() => setHover(h)} tabIndex={0}
-            aria-label={`${hourLabel(h)}: about ${fmt(v, 1)} kWh`}>
-            <i className="hband" style={{ bottom: `${(lo[h] / max) * 100}%`, height: `${((hi[h] - lo[h]) / max) * 100}%` }} />
-            <i className="val" style={{ height: `${(v / max) * 100}%`, animationDelay: `${h * 0.02}s` }} />
-            {h % 3 === 0 && <span>{h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`}</span>}
-          </div>))}
-      </div>
+      <HourChart vals={vals} lo={lo} hi={hi} max={max} at={H} onHover={setHover} />
+      <ul className="sr">{vals.map((v, h) => <li key={h}>{hourLabel(h)}: about {fmt(v, 1)} kWh</li>)}</ul>
       <div className="hourly-facts">
         <span><b>{hourLabel(H)}</b> about {fmt(vals[H], 1)} kWh</span>
         <span>Busiest hour: <b>{hourLabel(peak)}</b></span>

@@ -1,8 +1,8 @@
 // Display preferences kept in this browser only (larger text, calmer motion).
 const KEY = 'ef-prefs'
 export function getPrefs() {
-  try { return { large: false, calm: false, theme: 'system', ...JSON.parse(localStorage.getItem(KEY) || '{}') } }
-  catch { return { large: false, calm: false, theme: 'system' } }
+  try { return { large: false, calm: false, theme: 'system', unit: 'm2', ...JSON.parse(localStorage.getItem(KEY) || '{}') } }
+  catch { return { large: false, calm: false, theme: 'system', unit: 'm2' } }
 }
 export function setPrefs(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)) } catch { /* storage may be blocked */ }

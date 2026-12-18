@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session as DB
 from .. import google_oauth as g
 from ..db import get_db
 from ..limiter import limiter
-from ..models import Session, User
+from ..models import Session, User, utcnow
 from ..security import (cookie_name, current_user, end_session, hash_password, new_csrf_token,
-                        read_payload, set_csrf_cookie, sign_payload, start_session, verify_password)
+                        read_payload, require_user, set_csrf_cookie, sign_payload, start_session,
+                        verify_password)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 log = logging.getLogger("auth")
@@ -172,3 +173,46 @@ def google_callback(request: Request, code: str | None = None, state: str | None
     resp.delete_cookie(cookie_name(s, "g_oauth"), path="/", secure=s.secure_cookies)
     start_session(db, resp, u, s)
     return resp
+
+
+# ---------------- password change and sessions ----------------
+# There is no email "forgot password" link on purpose: sending email to any user needs a paid,
+# verified domain. Google sign-in, change password and the admin script cover recovery.
+
+
+class ChangePasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+@router.post("/password/change")
+@limiter.limit("5/minute")
+def change_password(request: Request, body: ChangePasswordIn, response: Response,
+                    db: DB = Depends(get_db), user: User = Depends(require_user)):
+    s = request.app.state.settings
+    if not user.password_hash:
+        raise HTTPException(400, "This account signs in with Google. It has no password to change.")
+    if not verify_password(user, body.current_password):
+        raise HTTPException(401, "Your current password is incorrect.")
+    user.password_hash = hash_password(body.new_password)
+    db.execute(delete(Session).where(Session.user_id == user.id))      # sign out everywhere else
+    db.commit()
+    start_session(db, response, user, s)                               # and keep this device signed in
+    return {"ok": True}
+
+
+@router.get("/sessions")
+def my_sessions(db: DB = Depends(get_db), user: User = Depends(require_user)):
+    from sqlalchemy import func
+    n = db.scalar(select(func.count()).select_from(Session).where(Session.user_id == user.id, Session.expires_at > utcnow()))
+    return {"active": n}
+
+
+@router.post("/sessions/revoke-all")
+def sign_out_everywhere(request: Request, response: Response, db: DB = Depends(get_db), user: User = Depends(require_user)):
+    s = request.app.state.settings
+    db.execute(delete(Session).where(Session.user_id == user.id))
+    db.commit()
+    response.delete_cookie(cookie_name(s, "session"), path="/", secure=s.secure_cookies, httponly=True)
+    return {"ok": True}

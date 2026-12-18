@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
@@ -15,7 +15,12 @@ function Toggle({ id, checked, onChange, title, desc }) {
 }
 
 export default function Settings() {
-  const { setUser, logout } = useAuth()
+  const { user, setUser, logout } = useAuth()
+  const [sessions, setSessions] = useState(null)
+  const [cur, setCur] = useState(''), [npw, setNpw] = useState('')
+  const [pwErr, setPwErr] = useState(''), [pwBusy, setPwBusy] = useState(false)
+  const [sureAll, setSureAll] = useState(false)
+  useEffect(() => { api('/api/auth/sessions').then(d => setSessions(d.active)).catch(() => {}) }, [])
   const nav = useNavigate()
   const [p, setP] = useState(getPrefs())
   const [confirm, setConfirm] = useState('')
@@ -56,8 +61,33 @@ export default function Settings() {
         <p className="mute small"><Link to="/privacy">How we use your data</Link></p>
       </div>
       <div className="card set-group">
+        <h3>Password and sign-in</h3>
+        {user.has_password ? (
+          <form className="pw-form" onSubmit={async e => {
+            e.preventDefault(); setPwErr('')
+            if (npw.length < 10) { setPwErr('Use at least 10 characters for the new password.'); return }
+            setPwBusy(true)
+            try { await api('/api/auth/password/change', { method: 'POST', body: { current_password: cur, new_password: npw } }); setCur(''); setNpw(''); setSessions(1); show('Password changed. Other devices were signed out.') }
+            catch (ex) { setPwErr(ex.message) } finally { setPwBusy(false) }
+          }}>
+            <div className="row2">
+              <label className="field"><span>Current password</span><input id="cur" type="password" value={cur} onChange={e => setCur(e.target.value)} autoComplete="current-password" /></label>
+              <label className="field"><span>New password</span><input id="npw" type="password" value={npw} onChange={e => setNpw(e.target.value)} autoComplete="new-password" /><small>At least 10 characters.</small></label>
+            </div>
+            {pwErr && <p className="err" role="alert">{pwErr}</p>}
+            <div><button className="btn quiet" disabled={pwBusy || !cur || !npw}>{pwBusy ? 'Saving…' : 'Change password'}</button></div>
+          </form>
+        ) : <p className="mute">You sign in with Google, so there is no password to change here. Google keeps your sign-in secure.</p>}
+        <div className="toggle">
+          <span><b>{sessions == null ? 'Your devices' : `Signed in on ${sessions} ${sessions === 1 ? 'device' : 'devices'}`}</b><small className="mute">Lost a phone or used a shared computer? Sign out everywhere at once.</small></span>
+          {!sureAll ? <button type="button" className="btn ghost" onClick={() => setSureAll(true)}>Sign out of all devices</button>
+            : <span className="cta"><button type="button" className="btn danger" onClick={async () => { await api('/api/auth/sessions/revoke-all', { method: 'POST' }); setUser(null); nav('/login', { replace: true }) }}>Yes, sign out everywhere</button>
+              <button type="button" className="btn ghost" onClick={() => setSureAll(false)}>Cancel</button></span>}
+        </div>
+      </div>
+      <div className="card set-group">
         <h3>Sign out</h3>
-        <div><button className="btn ghost" onClick={async () => { await logout(); nav('/') }}><Icon name="out" /> Sign out</button></div>
+        <div><button className="btn ghost" onClick={logout}><Icon name="out" /> Sign out</button></div>
       </div>
       <form className="card set-group danger-zone" onSubmit={del}>
         <h3>Delete account</h3>

@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import Watt from './components/Watt.jsx'
 import { useAuth } from './auth.jsx'
 import { Avatar, Icon, Logo, ThemeButton } from './components/ui.jsx'
 import './app.css'
@@ -47,12 +49,21 @@ function RequireAuth({ children }) {
 function AppShell() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
+  const loc = useLocation()
+  const navRef = useRef(null)
+  useEffect(() => {       // move the highlight bar to the active menu item
+    const n = navRef.current, a = n && n.querySelector('a.active')
+    if (!n) return
+    n.style.setProperty('--ind-y', a ? `${a.offsetTop}px` : '0px')
+    n.style.setProperty('--ind-h', a ? `${a.offsetHeight}px` : '0px')
+  }, [loc.pathname, user.role])
   const name = user.display_name || user.email.split('@')[0]
   return (
     <div className="shell">
       <aside className="side" aria-label="Main">
         <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
-        <nav>
+        <nav ref={navRef} className="side-nav">
+          <span className="side-ind" aria-hidden="true" />
           {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end} className="side-link"><Icon name={n.icon} /><span>{n.label}</span></NavLink>)}
           <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>Settings</span></NavLink>
           {user.role === 'admin' && <NavLink to="/app/admin" className="side-link"><Icon name="shield" /><span>Admin</span></NavLink>}
@@ -60,7 +71,7 @@ function AppShell() {
         <div className="side-foot">
           <ThemeButton label />
           <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.email}</small></span></NavLink>
-          <button className="side-link as-btn" onClick={async () => { await logout(); nav('/') }}><Icon name="out" /><span>Sign out</span></button>
+          <button className="side-link as-btn" onClick={logout}><Icon name="out" /><span>Sign out</span></button>
         </div>
       </aside>
       <header className="topbar">
@@ -71,7 +82,7 @@ function AppShell() {
         <NavLink to="/app/profile" aria-label="Profile"><Avatar user={user} size={34} /></NavLink>
       </header>
       <main className="main" id="main">
-        <Suspense fallback={<Splash />}><Outlet /></Suspense>
+        <Suspense fallback={<Splash />}><div className="route-fade" key={loc.pathname}><Outlet /></div></Suspense>
       </main>
       <nav className="tabbar" aria-label="Main">
         {NAV.filter(n => !n.side).map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.label === 'Plan a building' ? 'Plan' : n.label}</span></NavLink>)}
@@ -99,7 +110,7 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="admin" element={<Admin />} />
       </Route>
-      <Route path="*" element={<div className="splash"><h2>Page not found</h2><a className="btn ghost" href="/">Go to the home page</a></div>} />
+      <Route path="*" element={<div className="splash"><Watt mood="sad" size={96} /><h2>Page not found</h2><p className="mute">This page doesn’t exist, or it moved.</p><a className="btn ghost" href="/">Go to the home page</a></div>} />
     </Routes>
   )
 }

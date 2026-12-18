@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Icon } from '../components/ui.jsx'
+import { Icon, Skeleton } from '../components/ui.jsx'
 
 export default function Admin() {
   const { user } = useAuth()
@@ -21,7 +21,7 @@ export default function Admin() {
     <div className="page rise">
       <div className="page-head"><h1 className="page-title">Admin</h1><p className="mute">Totals and recent feedback. No emails or names are shown here.</p></div>
       {err && <p className="err">{err}</p>}
-      {!stats ? <p className="mute">Loading…</p> : <>
+      {!stats ? <Skeleton rows={2} height="6rem" /> : <>
         <div className="kpis four">
           <div className="kpi main"><span>Users</span><b>{fmt(stats.users)}</b></div>
           <div className="kpi"><span>Forecasts and plans</span><b>{fmt(stats.forecasts)}</b><em className="mute">{fmt(stats.forecasts_24h)} in the last 24 hours</em></div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { getPrefs, motionOK, resolvedTheme, setPrefs } from '../prefs.js'
 
@@ -25,7 +25,7 @@ const P = {
 }
 export function Icon({ name, size = 20, fill = false }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'}
+    <svg data-icon={name} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={fill ? 'currentColor' : 'none'}
       stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={P[name]} /></svg>
   )
 }
@@ -132,7 +132,7 @@ export function DailyChart({ days }) {
   const box = useRef(null)
   const [w, setW] = useState(640)
   const [hover, setHover] = useState(null)
-  useEffect(() => { const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect() }, [])
+  useLayoutEffect(() => { setW(box.current.clientWidth || 640); const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect() }, [])
   const h = 280, pl = 52, pr = 16, pt = 18, pb = 44
   const max = Math.max(...days.map(d => d.high)) * 1.08
   const X = i => pl + (days.length === 1 ? (w - pl - pr) / 2 : i * (w - pl - pr) / (days.length - 1))
@@ -144,7 +144,7 @@ export function DailyChart({ days }) {
   const dnum = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
   return (
     <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={h} role="img" aria-label="Daily forecast with likely range">
+      <svg width={w} height={h} role="img" aria-label={`Daily forecast chart. ${days.map(d => `${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh`).join(', ')}`}>
         <defs><linearGradient id="bandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5CE1E6" stopOpacity=".28" /><stop offset="1" stopColor="#5CE1E6" stopOpacity=".06" /></linearGradient></defs>
         {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
           <text x={pl - 8} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t)}</text></g>)}
@@ -155,7 +155,7 @@ export function DailyChart({ days }) {
             <circle cx={X(i)} cy={Y(d.kwh)} r={hover === i ? 6 : 4} fill="var(--bg)" stroke="var(--cyan)" strokeWidth="2.5" className="pop" style={{ animationDelay: `${0.5 + i * 0.05}s` }} />
             {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 22} textAnchor="middle" className="ax">{dname(d.date)}</text>}
             {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 6} textAnchor="middle" className="ax">{dnum(d.date)}</text>}
-            <rect x={X(i) - 18} y={pt} width="36" height={h - pt - pb} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex="0" aria-label={`${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh, likely ${fmt(d.low)} to ${fmt(d.high)}`} />
+            <rect x={X(i) - 18} y={pt} width="36" height={h - pt - pb} fill="transparent" onMouseEnter={() => setHover(i)} aria-hidden="true" />
           </g>))}
         <text x={pl - 8} y={10} textAnchor="end" className="ax">kWh</text>
       </svg>
@@ -170,21 +170,75 @@ export function DailyChart({ days }) {
   )
 }
 
-/* ---------- monthly bars for a yearly plan ---------- */
+/* ---------- month by month: units as bars, bill (or temperature) as a line on a second axis ---------- */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-export function MonthBars({ months }) {
-  const max = Math.max(1, ...months.map(m => m.high ?? m.kwh))
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const rs = v => '₹' + Math.round(v).toLocaleString('en-IN')
+function niceMax(v) {               // axis top with 4 readable steps: 2390 → 2400 (600s), 31 → 40 (10s)
+  if (!(v > 0)) return 4
+  const raw = v / 4, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(c => n <= c + 1e-9) * p * 4
+}
+export function MonthCombo({ months, bills }) {
+  const box = useRef(null)
+  const [w, setW] = useState(640)
+  const [hover, setHover] = useState(null)
+  useLayoutEffect(() => { setW(box.current.clientWidth || 640); const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect() }, [])
+  const hasRange = months.some(m => m.low != null)
+  const temps = months.every(m => m.temp_mean != null) ? months.map(m => m.temp_mean) : null
+  const line = bills ? { vals: bills, label: 'Bill (₹)', tick: rs, key: 'bill' } : temps ? { vals: temps, label: 'Temperature (°C)', tick: v => `${Math.round(v)}°`, key: 'temp' } : null
+  const narrow = w < 520
+  const h = 290, pl = narrow ? 40 : 52, pr = line ? (narrow ? 44 : 60) : 14, pt = 20, pb = 30
+  const maxL = niceMax(Math.max(...months.map(m => m.high ?? m.kwh)) * 1.05)
+  const lineMin = line && line.key === 'temp' ? Math.min(0, Math.floor(Math.min(...line.vals) / 10) * 10) : 0
+  const maxR = line ? niceMax(Math.max(...line.vals) * 1.05) : 1
+  const slot = (w - pl - pr) / 12, bw = Math.min(30, slot * 0.56)
+  const X = i => pl + slot * (i + 0.5)
+  const YL = v => pt + (1 - v / maxL) * (h - pt - pb)
+  const YR = v => pt + (1 - (v - lineMin) / (maxR - lineMin)) * (h - pt - pb)
+  const ticks = [0, 0.25, 0.5, 0.75, 1]
+  const kfmt = v => (maxL >= 10000 ? `${fmt(v / 1000, v % 1000 ? 1 : 0)}k` : fmt(v))
+  const path = line && 'M' + line.vals.map((v, i) => `${X(i)},${YR(v)}`).join(' L')
+  const m = hover != null ? months[hover] : null
   return (
-    <div className="mbars" role="img" aria-label="Estimated electricity per month">
-      {months.map((m, i) => (
-        <div key={m.month} className="mbar" title={`${MONTHS[m.month - 1]}: ${fmt(m.kwh)} kWh${m.low != null ? ` (likely ${fmt(m.low)} to ${fmt(m.high)})` : ''}${m.temp_mean != null ? `, average ${m.temp_mean}°C, humidity ${m.humidity}%` : ''}`}>
-          <div className="mtrack">
-            {m.low != null && <div className="mrange" style={{ bottom: `${(m.low / max) * 100}%`, height: `${((m.high - m.low) / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />}
-            <div className="mfill" style={{ height: `${(m.kwh / max) * 100}%`, animationDelay: `${i * 0.04}s` }} />
-          </div>
-          <span className="mlab">{MONTHS[m.month - 1]}</span>
-          <span className="mval narrow">{fmt(m.kwh / 1000, 1)}k</span>
-        </div>))}
+    <div className="combo">
+      <div className="combo-legend" aria-hidden="true">
+        <span><i className="lg-bar" />Units (kWh){hasRange ? ', with likely range' : ''}</span>
+        {line && <span><i className={'lg-line ' + line.key} />{line.label}</span>}
+      </div>
+      <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
+        <svg width={w} height={h} role="img" aria-label={`Month by month: ${months.map((mm, i) => `${MONTHS_LONG[mm.month - 1]} ${fmt(mm.kwh)} kWh${bills ? `, bill ${rs(bills[i])}` : ''}`).join('; ')}`}>
+          <defs><linearGradient id="mbarg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--amber)" /><stop offset="1" stopColor="var(--ember)" /></linearGradient></defs>
+          {ticks.map((k, i) => <g key={i}>
+            <line x1={pl} x2={w - pr} y1={YL(maxL * k)} y2={YL(maxL * k)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
+            <text x={pl - 8} y={YL(maxL * k) + 4} textAnchor="end" className="ax">{kfmt(maxL * k)}</text>
+            {line && <text x={w - pr + 8} y={YL(maxL * k) + 4} className={'ax ax-' + line.key}>{line.tick(lineMin + (maxR - lineMin) * k)}</text>}
+          </g>)}
+          <text x={pl - 8} y={10} textAnchor="end" className="ax">kWh</text>
+          {line?.key === 'temp' && <text x={w - pr + 8} y={10} className="ax ax-temp">°C</text>}
+          {months.map((mm, i) => (
+            <g key={mm.month} className={hover === i ? 'mb on' : 'mb'}>
+              {hover === i && <rect x={X(i) - slot / 2 + 1} y={pt} width={slot - 2} height={h - pt - pb} rx="6" className="mb-hover" />}
+              <rect x={X(i) - bw / 2} y={YL(mm.kwh)} width={bw} height={Math.max(0, YL(0) - YL(mm.kwh))} rx={Math.min(6, bw / 3)} fill="url(#mbarg)" className="mb-bar" style={{ animationDelay: `${i * 0.04}s` }} />
+              {mm.low != null && <path d={`M${X(i)},${YL(mm.high)} V${YL(mm.low)} M${X(i) - 5},${YL(mm.high)} h10 M${X(i) - 5},${YL(mm.low)} h10`} className="mb-range" />}
+              <text x={X(i)} y={h - 10} textAnchor="middle" className="ax">{narrow ? MONTHS[mm.month - 1][0] : MONTHS[mm.month - 1]}</text>
+            </g>))}
+          {line && <>
+            {line.key === 'bill' ? <path d={path} fill="none" className="mline bill draw" pathLength="1" /> : <path d={path} fill="none" className="mline temp" />}
+            {line.vals.map((v, i) => <circle key={i} cx={X(i)} cy={YR(v)} r={hover === i ? 5.5 : 3.5} className={'mdot ' + line.key + ' pop'} style={{ animationDelay: `${0.6 + i * 0.04}s` }} />)}
+          </>}
+          {months.map((mm, i) => <rect key={'h' + i} x={X(i) - slot / 2} y={pt} width={slot} height={h - pt - pb} fill="transparent" onMouseEnter={() => setHover(i)} aria-hidden="true" />)}
+        </svg>
+        {m && (
+          <div className="ctip" style={{ left: Math.min(Math.max(X(hover) - 90, 0), w - 180) }}>
+            <b>{MONTHS_LONG[m.month - 1]}</b>
+            <span>{fmt(m.kwh)} kWh</span>
+            {m.low != null && <span className="mute">Likely {fmt(m.low)} to {fmt(m.high)}</span>}
+            {bills && <span>Bill about {rs(bills[hover])}</span>}
+            {m.temp_mean != null && <span className="mute">Average {m.temp_mean}°C{m.humidity != null ? `, humidity ${m.humidity}%` : ''}</span>}
+          </div>)}
+      </div>
+      <ul className="sr">{months.map((mm, i) => <li key={i}>{MONTHS_LONG[mm.month - 1]}: {fmt(mm.kwh)} kWh{mm.low != null ? `, likely ${fmt(mm.low)} to ${fmt(mm.high)}` : ''}{bills ? `, bill about ${rs(bills[i])}` : ''}</li>)}</ul>
     </div>
   )
 }
@@ -206,7 +260,62 @@ export function ThemeButton({ label = false }) {
   const next = t === 'dark' ? 'light' : 'dark'
   return (
     <button type="button" className="themebtn" onClick={() => setPrefs({ ...getPrefs(), theme: next })} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
-      <Icon name={t === 'dark' ? 'sun' : 'moon'} />{label && <span>{t === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+      <span className="theme-ic" key={t}><Icon name={t === 'dark' ? 'sun' : 'moon'} /></span>{label && <span>{t === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
     </button>
   )
+}
+
+/* ---------- floor area in m² or ft² (always sent to the server in m²) ---------- */
+const FT2 = 10.7639
+export function AreaField({ id, label, value, onChange, hint, placeholder }) {
+  const [unit, setUnit] = useState(getPrefs().unit || 'm2')
+  const [disp, setDisp] = useState(() => (value ? (unit === 'ft2' ? String(Math.round(value * FT2)) : String(value)) : ''))
+  const change = v => { setDisp(v); onChange(v === '' ? '' : String(unit === 'ft2' ? Number(v) / FT2 : Number(v))) }
+  const switchTo = u => {
+    if (u === unit) return
+    setUnit(u); setPrefs({ ...getPrefs(), unit: u })
+    if (value) setDisp(u === 'ft2' ? String(Math.round(Number(value) * FT2)) : String(Math.round(Number(value))))
+  }
+  const other = value ? (unit === 'ft2' ? `About ${fmt(Number(value))} m².` : `About ${fmt(Number(value) * FT2)} square feet.`) : hint
+  return (
+    <label className="field" htmlFor={id}>
+      <span className="area-head">{label}
+        <span className="unit-switch" role="group" aria-label="Unit">
+          <button type="button" aria-pressed={unit === 'm2'} onClick={() => switchTo('m2')}>m²</button>
+          <button type="button" aria-pressed={unit === 'ft2'} onClick={() => switchTo('ft2')}>ft²</button>
+        </span></span>
+      <input id={id} type="number" min="1" inputMode="decimal" value={disp} onChange={e => change(e.target.value)} placeholder={placeholder} />
+      <small>{other}</small>
+    </label>
+  )
+}
+
+/* ---------- a short burst of sparks, e.g. when a result is ready or a profile is saved ---------- */
+export function Sparkle({ color = 'var(--amber)' }) {
+  if (!motionOK()) return null
+  return <span className="sparkle" aria-hidden="true">{Array.from({ length: 10 }, (_, i) =>
+    <i key={i} style={{ '--a': `${i * 36}deg`, '--d': `${28 + (i % 3) * 10}px`, background: i % 2 ? 'var(--cyan)' : color }} />)}</span>
+}
+
+/* ---------- shimmering placeholders while data loads ---------- */
+export function Skeleton({ rows = 3, height = '4.2rem' }) {
+  return <div className="skel" role="status" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <div key={i} style={{ height }} />)}</div>
+}
+
+/* ---------- a card that tilts slightly towards the cursor, with a soft light following it ---------- */
+export function useTilt(max = 5) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !motionOK() || window.matchMedia('(hover: none)').matches) return
+    const move = e => {
+      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      el.style.setProperty('--mx', `${x * 100}%`); el.style.setProperty('--my', `${y * 100}%`)
+      el.style.setProperty('--rx', `${(0.5 - y) * max}deg`); el.style.setProperty('--ry', `${(x - 0.5) * max}deg`)
+    }
+    const leave = () => { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') }
+    el.addEventListener('pointermove', move); el.addEventListener('pointerleave', leave)
+    return () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerleave', leave) }
+  }, [max])
+  return ref
 }

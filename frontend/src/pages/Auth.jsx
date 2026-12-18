@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import WireCity from '../components/WireCity.jsx'
+import Watt from '../components/Watt.jsx'
+import { motionOK } from '../prefs.js'
 import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
 
 const safeNext = n => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/app')
@@ -40,17 +42,38 @@ export default function Auth({ mode }) {
   const [err, setErr] = useState(params.get('error') === 'google' ? 'Google sign-in did not complete. Please try again.' : '')
   const isReg = mode === 'register'
   const st = isReg ? strength(pw) : null
+  const [focus, setFocus] = useState(null)
+  const [sadTick, setSadTick] = useState(0)          // bumps on each error, to replay the shake
+  const [sad, setSad] = useState(false)
+  const [cheer, setCheer] = useState(false)
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+  const mood = cheer ? 'cheer' : sad ? 'sad' : focus === 'password' ? (show ? 'peek' : 'cover')
+    : focus === 'email' ? (emailOk ? 'happy' : 'look') : 'idle'
+  const say = {
+    idle: isReg ? 'Hi, I’m Watt. Let’s set up your account.' : 'Hi, I’m Watt. Sign in and I’ll light the way.',
+    look: 'Typing your email…', happy: 'That email looks right.',
+    cover: 'I’m not looking.', peek: 'Just a quick peek.',
+    sad: isReg ? 'Hmm, that didn’t work. Read the message below.' : 'Hmm, that didn’t work. Check your email and password.',
+    cheer: isReg ? 'Welcome aboard!' : 'You’re in!',
+  }[mood]
 
-  useEffect(() => { if (user) nav(next, { replace: true }) }, [user, next, nav])
+  useEffect(() => { if (user && !cheer) nav(next, { replace: true }) }, [user, cheer, next, nav])
+  useEffect(() => { if (!sad) return; const t = setTimeout(() => setSad(false), 2600); return () => clearTimeout(t) }, [sad, sadTick])
   useEffect(() => { setErr(e => (params.get('error') === 'google' ? e : '')) }, [mode, params])
 
   async function submit(e) {
     e.preventDefault()
     setErr('')
-    if (isReg && pw.length < 10) { setErr('Use at least 10 characters for your password.'); return }
+    const fail = m => { setErr(m); setSad(true); setSadTick(t => t + 1) }
+    if (!emailOk) { fail('Enter a valid email address.'); return }
+    if (isReg && pw.length < 10) { fail('Use at least 10 characters for your password.'); return }
     setBusy(true)
-    try { isReg ? await register(email, pw, name) : await login(email, pw) }
-    catch (ex) { setErr(ex.message) }
+    setCheer(true)                                   // hold the redirect for a moment so Watt can celebrate
+    try {
+      isReg ? await register(email, pw, name) : await login(email, pw)
+      setFocus(null)
+      setTimeout(() => setCheer(false), motionOK() ? 1100 : 0)
+    } catch (ex) { setCheer(false); fail(ex.message) }
     finally { setBusy(false) }
   }
 
@@ -71,6 +94,10 @@ export default function Auth({ mode }) {
             <Link role="tab" aria-selected={!isReg} to={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>
             <Link role="tab" aria-selected={isReg} to={`/register${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>Create account</Link>
           </div>
+          <div className="watt-wrap">
+            <Watt mood={mood} lookX={focus === 'email' ? Math.min(email.length / 28, 1) * 2 - 1 : 0} size={84} />
+            <p className={'watt-say' + (mood === 'sad' ? ' bad' : mood === 'happy' || mood === 'cheer' ? ' good' : '')} aria-hidden="true">{say}</p>
+          </div>
           <h1 className="auth-title">{isReg ? 'Create your free account' : 'Sign in to Energy Forecaster'}</h1>
 
           {meta?.google_sign_in !== false && (
@@ -84,13 +111,19 @@ export default function Auth({ mode }) {
             {isReg && <label className="field"><span>Your name <span className="mute">(optional)</span></span>
               <input id="name" value={name} onChange={e => setName(e.target.value)} maxLength={80} autoComplete="name" /></label>}
             <label className="field"><span>Email</span>
-              <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" inputMode="email" /></label>
+              <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" inputMode="email"
+                onFocus={() => setFocus('email')} onBlur={() => setFocus(null)} key={'e' + sadTick} className={sad ? 'shake' : emailOk ? 'ok' : ''} aria-invalid={sad || undefined} /></label>
             <label className="field"><span>Password</span>
               <div className="pw">
                 <input id="password" type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} required minLength={isReg ? 10 : 1} maxLength={128}
-                  autoComplete={isReg ? 'new-password' : 'current-password'} />
-                <button type="button" className="pw-toggle" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" /></button>
+                  autoComplete={isReg ? 'new-password' : 'current-password'}
+                  onFocus={() => setFocus('password')} onBlur={() => setFocus(null)} key={'p' + sadTick} className={sad ? 'shake' : ''} aria-invalid={sad || undefined} />
+                <button type="button" className="pw-toggle" onMouseDown={e => e.preventDefault()} onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name="eye" /></button>
               </div>
+              {!isReg && <details className="forgot small">
+                <summary>Forgot password?</summary>
+                <p>{meta?.google_sign_in !== false && <>If this email is a Google account, use <b>Continue with Google</b> above. It signs you in without the password. </>}Otherwise, ask the site admin to reset it for you.</p>
+              </details>}
               {isReg && <small>{st ? <span style={{ color: st.c }}>{st.t}</span> : 'At least 10 characters.'} A short sentence is easy to remember and hard to guess.</small>}
             </label>
             {err && <p className="err" role="alert">{err}</p>}

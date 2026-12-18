@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { CategoryPicker, Computing, PlanResult } from '../components/results.jsx'
-import { Icon, PlaceSearch } from '../components/ui.jsx'
+import { AreaField, Icon, PlaceSearch } from '../components/ui.jsx'
 import { useRun } from './NewForecast.jsx'
 
 export default function Plan() {
@@ -14,7 +14,7 @@ export default function Plan() {
 
   const submit = e => {
     e.preventDefault()
-    const msg = !f.category ? 'Choose a building type.' : !(Number(f.area) >= 10) ? 'Enter the planned floor area in m² (at least 10).' : !f.place ? 'Search for the city and pick it from the list.' : ''
+    const msg = !f.category ? 'Choose a building type.' : !(Number(f.area) >= 10) ? 'Enter the planned floor area (at least 10 m², or 108 ft²).' : !f.place ? 'Search for the city and pick it from the list.' : ''
     setErr(msg); if (msg) return
     run.start(() => api('/api/plan', { method: 'POST', body: { category: f.category, floor_area_m2: Number(f.area), year_built: f.year ? Number(f.year) : null, location: f.place } }))
   }
@@ -38,8 +38,7 @@ export default function Plan() {
         <h2>What will you build?</h2>
         {meta ? <CategoryPicker categories={meta.categories} value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
         <div className="row2">
-          <label className="field"><span>Planned floor area (m²)</span><input id="parea" type="number" min="10" inputMode="decimal" value={f.area} onChange={e => set('area', e.target.value)} placeholder="For example 400" />
-            <small>{f.area ? `About ${fmt(Number(f.area) * 10.764)} square feet.` : 'Total indoor floor space.'}</small></label>
+          <AreaField id="parea" label="Planned floor area" value={f.area} onChange={v => set('area', v)} placeholder="For example 400" hint="Total indoor floor space." />
           <label className="field"><span>Year it opens <span className="mute">(optional)</span></span><input id="pyear" type="number" min="1800" max={new Date().getFullYear() + 5} value={f.year} onChange={e => set('year', e.target.value)} /><small>The year construction finished. Newer buildings often use less energy. Leave it blank if you’re not sure. The model learned from buildings built 1900 to 2016, so later years are treated like 2016.</small></label>
         </div>
         <h2 style={{ marginTop: '1.5rem' }}>Where?</h2>

@@ -15,7 +15,8 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from .config import Settings, get_settings
-from .db import Base, make_engine, make_sessionmaker
+from . import migrate
+from .db import make_engine, make_sessionmaker
 from .limiter import limiter
 from .predictor import Predictor
 from .routes import account, admin, appliances, auth, forecast
@@ -37,7 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        Base.metadata.create_all(app.state.engine)
+        migrate.upgrade(app.state.engine)
         yield
         app.state.engine.dispose()
 

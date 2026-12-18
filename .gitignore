@@ -48,3 +48,5 @@ backend/static/
 .idea/
 .DS_Store
 Thumbs.db
+e2e/screens/
+serve.log

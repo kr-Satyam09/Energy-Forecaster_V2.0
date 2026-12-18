@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Avatar, GeneratedAvatar, Icon, useToast } from '../components/ui.jsx'
+import { Avatar, GeneratedAvatar, Icon, Sparkle, useTilt, useToast } from '../components/ui.jsx'
 
 export default function Profile() {
   const { user, setUser } = useAuth()
@@ -11,19 +11,21 @@ export default function Profile() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [toast, show] = useToast()
+  const [saved, setSaved] = useState(0)
+  const tilt = useTilt(14)
   const preview = { ...user, display_name: name, avatar: { ...user.avatar, source, seed, url: source === 'google' ? (user.avatar.url || null) : null } }
   const googleUrlKnown = user.avatar.google_available
 
   async function save(e) {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { setUser(await api('/api/account/profile', { method: 'PATCH', body: { display_name: name, avatar_source: source, avatar_seed: seed } })); show('Profile saved') }
+    try { setUser(await api('/api/account/profile', { method: 'PATCH', body: { display_name: name, avatar_source: source, avatar_seed: seed } })); show('Profile saved'); setSaved(n => n + 1) }
     catch (ex) { setErr(ex.message) } finally { setBusy(false) }
   }
   return (
     <form className="page rise" onSubmit={save}>
       <div className="page-head"><h1 className="page-title">Profile</h1></div>
       <div className="card profile-top">
-        <Avatar user={preview} size={96} />
+        <span className="avatar-hero" ref={tilt}><span className="avatar-ring" aria-hidden="true" /><Avatar user={preview} size={96} />{saved > 0 && <span key={saved} className="spark-anchor center"><Sparkle /></span>}</span>
         <div><h2>{name || user.email.split('@')[0]}</h2><p className="mute">{user.email}</p>
           <p className="mute small">Signed in with {[user.has_google && 'Google', user.has_password && 'email and password'].filter(Boolean).join(' and ')}</p></div>
       </div>

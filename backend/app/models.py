@@ -65,3 +65,4 @@ class Feedback(Base):
     comment: Mapped[str | None] = mapped_column(Text)
     allow_training: Mapped[bool] = mapped_column(Boolean, default=False)   # explicit opt-in
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+

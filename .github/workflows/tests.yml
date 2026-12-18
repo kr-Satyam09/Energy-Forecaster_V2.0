@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install, test the bill maths, build
@@ -41,6 +41,42 @@ jobs:
           npm test
           npm run build
           npm audit --omit=dev --audit-level=high
+
+  browser:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r backend/requirements.txt
+      - name: Build the website and install the test browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Walk through the app and check accessibility
+        working-directory: frontend
+        run: |
+          python e2e/serve.py > serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8020/api/health && break; sleep 1; done
+          npm run e2e
+      - name: Keep screenshots and server log if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: |
+            frontend/e2e/screens/
+            frontend/serve.log
 
   dependency-audit:
     runs-on: ubuntu-latest

@@ -25,7 +25,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 'Archivo Variable',Archivo,system-ui,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 'Archivo Variable',Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:var(--cyan)}
 img{max-width:100%}
 h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.015em}
