@@ -7,6 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DB
 
 from .. import weather as W
+from ..accuracy import compare
+from ..models import utcnow
 from ..db import get_db
 from ..limiter import limiter
 from ..models import Forecast, User
@@ -185,23 +187,85 @@ def plan(request: Request, body: PlanIn, db: DB = Depends(get_db), user: User = 
     return result
 
 
+def _ready_to_check(r: Forecast) -> bool:
+    """A daily forecast whose first day is over, with nothing entered yet."""
+    return r.kind == "forecast" and not r.actuals and r.start_date < _today()
+
+
 @router.get("/forecasts")
 def my_forecasts(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
                  db: DB = Depends(get_db), user: User = Depends(require_user)):
     q = select(Forecast).where(Forecast.user_id == user.id)
     rows = db.scalars(q.order_by(Forecast.id.desc()).limit(limit).offset(offset)).all()
     total = db.scalar(select(func.count()).select_from(q.subquery()))
-    return {"total": total, "items": [{
-        "id": r.id, "kind": r.kind, "created_at": r.created_at.isoformat(), "category": r.category,
-        "floor_area_m2": r.floor_area_m2, "location": r.location_label, "start_date": r.start_date.isoformat(),
-        "days": r.days, "used_bill": r.used_bill, "total_kwh": r.total_kwh,
-    } for r in rows]}
+    ready = db.scalar(select(func.count()).select_from(Forecast).where(
+        Forecast.user_id == user.id, Forecast.kind == "forecast", Forecast.actuals.is_(None), Forecast.start_date < _today()))
+    items = []
+    for r in rows:
+        c = compare(r.result.get("days", []), r.actuals) if r.kind == "forecast" else None
+        items.append({
+            "id": r.id, "kind": r.kind, "created_at": r.created_at.isoformat(), "category": r.category,
+            "floor_area_m2": r.floor_area_m2, "location": r.location_label, "start_date": r.start_date.isoformat(),
+            "days": r.days, "used_bill": r.used_bill, "total_kwh": r.total_kwh,
+            "checked": {"n_days": c["n_days"], "wape_pct": c["wape_pct"]} if c else None,
+            "ready_to_check": _ready_to_check(r),
+        })
+    return {"total": total, "ready_to_check": ready, "items": items}
+
+
+def _own(db, user, forecast_id) -> Forecast:
+    r = db.get(Forecast, forecast_id)
+    if not r or r.user_id != user.id:      # 404 either way: don't reveal that someone else's exists
+        raise HTTPException(404, "Forecast not found.")
+    return r
 
 
 @router.get("/forecasts/{forecast_id}")
 def one_forecast(forecast_id: int, db: DB = Depends(get_db), user: User = Depends(require_user)):
-    r = db.get(Forecast, forecast_id)
-    if not r or r.user_id != user.id:      # 404 either way: don't reveal that someone else's exists
-        raise HTTPException(404, "Forecast not found.")
-    return {**r.result, "forecast_id": r.id, "kind": r.kind, "created_at": r.created_at.isoformat(),
-            "location": r.location_label, "floor_area_m2": r.floor_area_m2}
+    r = _own(db, user, forecast_id)
+    out = {**r.result, "forecast_id": r.id, "kind": r.kind, "created_at": r.created_at.isoformat(),
+           "location": r.location_label, "floor_area_m2": r.floor_area_m2}
+    if r.kind == "forecast":
+        out["actuals"] = r.actuals or {}
+        out["actuals_allow_training"] = r.actuals_allow_training
+        out["comparison"] = compare(r.result.get("days", []), r.actuals)
+    return out
+
+
+class ActualDayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    date: dt.date
+    kwh: float = Field(ge=0, le=10_000_000)
+
+
+class ActualsIn(BaseModel):
+    """What the meter really read on some or all of the forecast's days. An empty list clears them."""
+    model_config = ConfigDict(extra="forbid")
+    days: list[ActualDayIn] = Field(max_length=14)
+    allow_training: bool = False          # must be ticked explicitly by the user
+
+
+@router.put("/forecasts/{forecast_id}/actuals")
+@limiter.limit("30/minute")
+def save_actuals(request: Request, forecast_id: int, body: ActualsIn,
+                 db: DB = Depends(get_db), user: User = Depends(require_user)):
+    r = _own(db, user, forecast_id)
+    if r.kind != "forecast":
+        raise HTTPException(422, "Actual readings can be added to daily forecasts only.")
+    dates = {d["date"] for d in r.result.get("days", [])}
+    seen = set()
+    for d in body.days:
+        k = d.date.isoformat()
+        if k not in dates:
+            raise HTTPException(422, f"{k} is not one of this forecast's days.")
+        if d.date > _today():
+            raise HTTPException(422, f"{k} has not happened yet. Add it after the day is over.")
+        if k in seen:
+            raise HTTPException(422, f"{k} appears twice.")
+        seen.add(k)
+    r.actuals = {d.date.isoformat(): round(d.kwh, 3) for d in body.days} or None
+    r.actuals_at = utcnow() if body.days else None
+    r.actuals_allow_training = bool(body.days) and body.allow_training
+    db.commit()
+    return {"actuals": r.actuals or {}, "actuals_allow_training": r.actuals_allow_training,
+            "comparison": compare(r.result.get("days", []), r.actuals)}

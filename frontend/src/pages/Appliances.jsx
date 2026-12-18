@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { ApplianceResult } from '../components/results.jsx'
@@ -83,8 +84,20 @@ function Row({ k, a, set, remove }) {
   )
 }
 
+// The demo's "2BHK home" example: a typical list to start from (every value can be changed).
+function exampleHome(kinds) {
+  const with_ = (k, patch) => { const a = make(kinds[k]); return { ...a, ...patch, choice: { ...a.choice, ...(patch.choice || {}) } } }
+  return [
+    with_('fan', { qty: 3 }), with_('light', { qty: 10 }),
+    with_('ac', { choice: { star: '3' }, use: 6 }),
+    with_('fridge', { choice: { star: '3' } }), with_('tv', {}), with_('washer', {}),
+    with_('geyser', { choice: { star: '4' } }), with_('router', {}), with_('laptop', { use: 4 }),
+  ]
+}
+
 export default function Appliances() {
   const { meta } = useAuth()
+  const loc = useLocation()
   const [cat, setCat] = useState(catalogueCache)
   const [title, setTitle] = useState('')
   const [type, setType] = useState('House')
@@ -105,7 +118,11 @@ export default function Appliances() {
     for (const k of cat?.kinds || []) { if (!g.has(k.group)) g.set(k.group, []); g.get(k.group).push(k) }
     return [...g]
   }, [cat])
-  useEffect(() => { if (cat && !list) setList([make(kinds.fan), make(kinds.light)]) }, [cat, kinds, list])
+  useEffect(() => {
+    if (!cat || list) return
+    if (loc.state?.example === 'home') { setList(exampleHome(kinds)); setTitle('2BHK home (example)') }
+    else setList([make(kinds.fan), make(kinds.light)])
+  }, [cat, kinds, list, loc.state])
   const total = useMemo(() => (list || []).reduce((s, a) => s + kwhYear(kinds[a.kind], a), 0), [list, kinds])
 
   async function submit() {

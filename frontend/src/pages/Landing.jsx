@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth.jsx'
 import ParticleField from '../components/ParticleField.jsx'
 import FlowMap from '../components/FlowMap.jsx'
 import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
@@ -13,6 +14,22 @@ const DEMO_INPUTS = [
   { id: 'cal', label: 'Day of week', value: 'Mon to Sun', feeds: 'shape' },
   { id: 'bill', label: 'Recent bill (optional)', value: '31,200 kWh', feeds: 'level', optional: true },
 ]
+
+/* One click into the real app with a temporary account: no email, no password, deleted after 24 hours. */
+export function DemoButton({ className = 'btn ghost big', children = 'Try the demo, no sign-up' }) {
+  const { startDemo } = useAuth()
+  const nav = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const go = async () => {
+    setBusy(true); setErr('')
+    try { await startDemo(); nav('/app') } catch (e) { setErr(e.message); setBusy(false) }
+  }
+  return <>
+    <button type="button" className={className} onClick={go} disabled={busy}><Icon name="bolt" /> {busy ? 'Opening the demo…' : children}</button>
+    {err && <p className="err demo-err" role="alert">{err}</p>}
+  </>
+}
 
 export function PublicNav() {
   return (
@@ -57,9 +74,9 @@ export default function Landing() {
           <p className="lede">Daily forecasts for schools, offices, shops and other buildings, using live weather for your city. Planning a new building? Get a yearly estimate too.</p>
           <div className="cta">
             <Link to="/register" className="btn primary big">Create a free account</Link>
-            <Link to="/login" className="btn ghost big">Sign in</Link>
+            <DemoButton />
           </div>
-          <p className="free">Free and non-commercial: a student portfolio project.</p>
+          <p className="free">Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.</p>
         </div>
         <div className="floaters" aria-hidden="true">
           <div className="floater f1"><span className="dot amber" />Office, Dehradun<b>1,040 kWh tomorrow</b></div>
@@ -120,14 +137,14 @@ export default function Landing() {
         <ul className="checks">
           <li><Icon name="check" /> Schools, colleges, offices, libraries, dormitories, gyms, clinics, shops, warehouses</li>
           <li><Icon name="check" /> Live weather for any city, up to 14 days ahead</li>
-          <li><Icon name="alert" /> Not yet: private houses and shopping malls</li>
+          <li><Icon name="check" /> Homes and malls: the appliance planner estimates units and the bill from what you will install</li>
           <li><Icon name="alert" /> Hot climates such as Indian summers are beyond the training data, so they are flagged</li>
         </ul>
       </section>
 
       <section className="band final">
         <h2>Ready to try it on your building?</h2>
-        <Link to="/register" className="btn primary big">Create a free account</Link>
+        <div className="cta center"><Link to="/register" className="btn primary big">Create a free account</Link><DemoButton /></div>
       </section>
       <Footer />
     </div>

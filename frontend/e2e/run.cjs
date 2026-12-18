@@ -44,6 +44,33 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await ctx.close()
   }
 
+  await step('demo: no sign-up, examples, forecast vs actual, nothing kept', async () => {
+    const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' })
+    const d = await dctx.newPage(); watch(d)
+    await d.goto(BASE + '/'); await d.click('.hero button:has-text("Try the demo")'); await d.waitForURL(/\/app$/)
+    await d.waitForSelector('.demo-banner'); await d.waitForSelector('.demo-card')
+    assert.equal(await d.locator('.demo-card').count(), 4); await a11y(d, 'demo home')
+    await d.screenshot({ path: path.join(SHOTS, '00-demo-home.png') })
+    await d.click('.demo-card:has-text("Check a forecast against the meter")'); await d.waitForURL(/\/app\/history\/\d+$/)
+    await d.waitForSelector('.act-form')
+    assert.equal(await d.locator('.act-row:not(.head)').count(), 7, 'all 7 past days can be checked')
+    const preds = await d.locator('.daylist .dk').allInnerTexts()
+    for (let i = 0; i < 3; i++) {
+      const v = Number(preds[i].replace(/[^\d.]/g, '')) * (i === 1 ? 1.2 : 0.95)
+      await d.locator('.act-row:not(.head) input').nth(i).fill(String(Math.round(v)))
+    }
+    await d.click('button:has-text("Compare with the forecast")'); await d.waitForSelector('.act-sum')
+    assert.equal(await d.locator('.act-pt').count(), 3, 'meter readings drawn on the chart')
+    assert.match(await d.locator('.act-sum .kpi.main b').innerText(), /^\d+(\.\d)?%$/)
+    await d.locator('.actuals').scrollIntoViewIfNeeded(); await a11y(d, 'forecast vs actual'); await d.screenshot({ path: path.join(SHOTS, '00-forecast-vs-actual.png') })
+    await d.click('.side a[href="/app/history"]'); await d.waitForSelector('.hbadge')
+    assert.match(await d.locator('.hbadge').first().innerText(), /Checked: [\d.]+% off/)
+    await d.click('.demo-banner button:has-text("Leave the demo")'); await d.waitForURL(BASE + '/')
+    const me = await d.evaluate(async () => (await fetch('/api/auth/me')).json())
+    assert.equal(me, null, 'leaving the demo signs out')
+    await dctx.close()
+  })
+
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' })
   const p = await ctx.newPage(); watch(p)
   const shot = n => p.screenshot({ path: path.join(SHOTS, `${n}.png`) })

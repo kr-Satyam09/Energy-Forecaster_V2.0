@@ -62,7 +62,7 @@ export default function Settings() {
       </div>
       <div className="card set-group">
         <h3>Password and sign-in</h3>
-        {user.has_password ? (
+        {user.is_demo ? <p className="mute">The demo has no password. Create a free account to keep your forecasts and sign in from any device.</p> : user.has_password ? (
           <form className="pw-form" onSubmit={async e => {
             e.preventDefault(); setPwErr('')
             if (npw.length < 10) { setPwErr('Use at least 10 characters for the new password.'); return }

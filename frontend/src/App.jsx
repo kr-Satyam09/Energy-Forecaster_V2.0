@@ -1,8 +1,9 @@
 import React, { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Watt from './components/Watt.jsx'
 import { useAuth } from './auth.jsx'
+import { api } from './api.js'
 import { Avatar, Icon, Logo, ThemeButton } from './components/ui.jsx'
 import './app.css'
 
@@ -46,6 +47,23 @@ function RequireAuth({ children }) {
   return children
 }
 
+// Shown on every page of a demo: what it is, and the way to keep your work.
+function DemoBanner({ onLeave }) {
+  const [busy, setBusy] = useState(false)
+  const toRegister = async () => {       // signing out deletes the demo, then the sign-up page opens
+    setBusy(true)
+    try { await api('/api/auth/logout', { method: 'POST' }) } finally { window.location.assign('/register') }
+  }
+  return (
+    <div className="demo-banner" role="status">
+      <Icon name="info" size={18} />
+      <span><b>You’re trying the demo.</b> Everything works, but nothing is kept: it’s deleted when you sign out or after 24 hours.</span>
+      <span className="cta"><button type="button" className="btn primary sm" onClick={toRegister} disabled={busy}>Create a free account</button>
+        <button type="button" className="btn ghost sm" onClick={onLeave}>Leave the demo</button></span>
+    </div>
+  )
+}
+
 function AppShell() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
@@ -70,7 +88,7 @@ function AppShell() {
         </nav>
         <div className="side-foot">
           <ThemeButton label />
-          <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.email}</small></span></NavLink>
+          <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.is_demo ? 'Deleted after 24 hours' : user.email}</small></span></NavLink>
           <button className="side-link as-btn" onClick={logout}><Icon name="out" /><span>Sign out</span></button>
         </div>
       </aside>
@@ -82,6 +100,7 @@ function AppShell() {
         <NavLink to="/app/profile" aria-label="Profile"><Avatar user={user} size={34} /></NavLink>
       </header>
       <main className="main" id="main">
+        {user.is_demo && <DemoBanner onLeave={logout} />}
         <Suspense fallback={<Splash />}><div className="route-fade" key={loc.pathname}><Outlet /></div></Suspense>
       </main>
       <nav className="tabbar" aria-label="Main">

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, fmt } from '../api.js'
 import { Icon, Skeleton } from '../components/ui.jsx'
 import Watt from '../components/Watt.jsx'
@@ -12,6 +12,8 @@ export function HistoryRow({ it }) {
       <span className={'mode-ic sm ' + (plan || appl ? 'cyan' : 'amber')}><Icon name={appl ? 'plug' : plan ? 'plan' : 'bolt'} size={18} /></span>
       <span className="hmain"><b>{it.category}{it.location ? `, ${appl ? it.location : it.location.split(',')[0]}` : ''}</b>
         <small className="mute">{appl ? 'Appliance estimate' : plan ? 'Yearly plan' : `${it.days}-day forecast${it.used_bill ? ' with your usage' : ''}`}{it.floor_area_m2 ? `, ${fmt(it.floor_area_m2)} m²` : ''}, {when}</small></span>
+      {it.checked ? <span className="badge cyan hbadge">Checked: {fmt(it.checked.wape_pct, 1)}% off</span>
+        : it.ready_to_check ? <span className="badge amber hbadge">Ready to check</span> : null}
       <span className="hval narrow">{plan || appl ? `${fmt(it.total_kwh)} kWh/yr` : `${fmt(it.total_kwh)} kWh`}</span>
     </Link>
   )
@@ -19,17 +21,18 @@ export function HistoryRow({ it }) {
 
 const PAGE = 20
 export default function History() {
-  const [kind, setKind] = useState('all')
+  const [params] = useSearchParams()
+  const [kind, setKind] = useState(params.get('show') === 'check' ? 'check' : 'all')
   const [data, setData] = useState(null)
   const [offset, setOffset] = useState(0)
   const [err, setErr] = useState('')
   useEffect(() => { setData(null); api(`/api/forecasts?limit=${PAGE}&offset=${offset}`).then(setData).catch(e => setErr(e.message)) }, [offset])
-  const items = (data?.items || []).filter(i => kind === 'all' || i.kind === kind)
+  const items = (data?.items || []).filter(i => kind === 'all' || (kind === 'check' ? i.ready_to_check || i.checked : i.kind === kind))
   return (
     <div className="page rise">
       <div className="page-head"><h1 className="page-title">History</h1><p className="mute">Every forecast and plan you have made. Only you can see these.</p></div>
       <div className="switch" role="group" aria-label="Filter">
-        {[['all', 'All'], ['forecast', 'Forecasts'], ['plan', 'Plans'], ['appliance', 'Appliances']].map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
+        {[['all', 'All'], ['forecast', 'Forecasts'], ['plan', 'Plans'], ['appliance', 'Appliances'], ['check', 'Forecast vs actual']].map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
       </div>
       {err && <p className="err">{err}</p>}
       {data === null && !err ? <Skeleton rows={4} /> : items.length === 0 ? (

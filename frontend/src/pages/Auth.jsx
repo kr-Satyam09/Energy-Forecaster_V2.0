@@ -5,6 +5,7 @@ import WireCity from '../components/WireCity.jsx'
 import Watt from '../components/Watt.jsx'
 import { motionOK } from '../prefs.js'
 import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
+import { DemoButton } from './Landing.jsx'
 
 const safeNext = n => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/app')
 
@@ -129,6 +130,7 @@ export default function Auth({ mode }) {
             {err && <p className="err" role="alert">{err}</p>}
             <button className="btn primary block big" disabled={busy}>{busy ? (isReg ? 'Creating account…' : 'Signing in…') : (isReg ? 'Create account' : 'Sign in')}</button>
           </form>
+          <div className="auth-demo"><span className="mute small">Just looking?</span><DemoButton className="btn quiet" /></div>
           <p className="mute small auth-note">Free and non-commercial. We store only what the app needs. <Link to="/privacy">Privacy</Link></p>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import datetime as dt
 import hmac
 import logging
 import secrets
@@ -5,13 +6,14 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DB
 
 from .. import google_oauth as g
 from ..db import get_db
 from ..limiter import limiter
 from ..models import Session, User, utcnow
+from .account import purge_user
 from ..security import (cookie_name, current_user, end_session, hash_password, new_csrf_token,
                         read_payload, require_user, set_csrf_cookie, sign_payload, start_session,
                         verify_password)
@@ -37,7 +39,7 @@ def public_user(u: User | None):
     if not u:
         return None
     use_google = u.avatar_source == "google" and bool(u.avatar_url)
-    return {"email": u.email, "display_name": u.display_name, "role": u.role,
+    return {"email": u.email, "display_name": u.display_name, "role": u.role, "is_demo": u.is_demo,
             "has_password": u.password_hash is not None, "has_google": u.google_sub is not None,
             "avatar": {"source": "google" if use_google else "generated", "seed": u.avatar_seed,
                        "url": u.avatar_url if use_google else None,
@@ -100,9 +102,43 @@ def login(request: Request, body: LoginIn, response: Response, db: DB = Depends(
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response, db: DB = Depends(get_db)):
+def logout(request: Request, response: Response, db: DB = Depends(get_db), u: User | None = Depends(current_user)):
     end_session(db, request, response, request.app.state.settings)
+    if u and u.is_demo:
+        purge_user(db, u)                     # a demo keeps nothing once you leave
     return {"ok": True}
+
+
+# ---------------- demo ----------------
+DEMO_EMAIL_DOMAIN = "demo.invalid"           # a reserved domain: can never be a real inbox
+
+
+def clean_old_demos(db: DB, hours: int) -> int:
+    old = db.scalars(select(User).where(User.is_demo.is_(True),
+                                        User.created_at < utcnow() - dt.timedelta(hours=hours))).all()
+    for u in old:
+        purge_user(db, u)
+    return len(old)
+
+
+@router.post("/demo", status_code=201)
+@limiter.limit("5/hour")
+def start_demo(request: Request, response: Response, db: DB = Depends(get_db)):
+    """Try everything without an account. The demo account has no email or password, cannot
+    become admin, and is deleted with all its data after demo_hours, or at sign-out."""
+    s = request.app.state.settings
+    if not s.demo_enabled:
+        raise HTTPException(404, "The demo is switched off.")
+    clean_old_demos(db, s.demo_hours)
+    active = db.scalar(select(func.count()).select_from(User).where(User.is_demo.is_(True)))
+    if active >= s.demo_max_active:
+        raise HTTPException(503, "The demo is busy right now. Please try again later, or create a free account.")
+    u = User(email=f"demo-{secrets.token_hex(8)}@{DEMO_EMAIL_DOMAIN}", display_name="Demo visitor",
+             is_demo=True, avatar_seed=secrets.randbelow(12))
+    db.add(u)
+    db.commit()
+    start_session(db, response, u, s, hours=s.demo_hours)
+    return public_user(u)
 
 
 # ---------------- Google ----------------
@@ -191,6 +227,8 @@ class ChangePasswordIn(BaseModel):
 def change_password(request: Request, body: ChangePasswordIn, response: Response,
                     db: DB = Depends(get_db), user: User = Depends(require_user)):
     s = request.app.state.settings
+    if user.is_demo:
+        raise HTTPException(400, "The demo has no password. Create a free account to set one.")
     if not user.password_hash:
         raise HTTPException(400, "This account signs in with Google. It has no password to change.")
     if not verify_password(user, body.current_password):

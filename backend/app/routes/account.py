@@ -89,6 +89,14 @@ def update_profile(request: Request, body: ProfileIn, db: DB = Depends(get_db), 
     return public_user(user)
 
 
+def purge_user(db: DB, user: User) -> None:
+    """Remove a user and everything stored about them."""
+    for model in (Feedback, Forecast, Session):
+        db.execute(delete(model).where(model.user_id == user.id))
+    db.delete(user)
+    db.commit()
+
+
 class DeleteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: Literal["DELETE"]
@@ -100,9 +108,6 @@ def delete_account(request: Request, body: DeleteIn, response: Response,
                    db: DB = Depends(get_db), user: User = Depends(require_user)):
     """Permanently deletes the user, their sessions, forecasts and feedback."""
     s = request.app.state.settings
-    for model in (Feedback, Forecast, Session):
-        db.execute(delete(model).where(model.user_id == user.id))
-    db.delete(user)
-    db.commit()
+    purge_user(db, user)
     response.delete_cookie(cookie_name(s, "session"), path="/", secure=s.secure_cookies, httponly=True)
     return {"deleted": True}

@@ -14,6 +14,7 @@ backend/        FastAPI server: sign-in (email + Google), forecasts, yearly plan
 frontend/       React website (Vite): landing, sign-in, app with forecast, plan, history, profile
 ml/
   nonresidential/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
+  india/            test on Indian buildings (I-BLEND, IIIT-Delhi): fetch weather -> build daily -> evaluate
 models/         the deployed model file and hourly profiles (other model files stay local)
 docs/           model card, security checklist, appliance data sources
 reports/        evaluation metrics produced by training
@@ -32,6 +33,11 @@ data/           local only, never committed (raw + processed datasets)
   [`docs/appliance_sources.md`](docs/appliance_sources.md).
 - **Charts:** daily forecasts as a line with a likely-range band; month by month as bars for units
   with the ₹ bill (or temperature) as a line on a second axis; hour by hour as a smooth curve.
+- **Try the demo:** one click from the home page, no email or password. Everything works, and the
+  demo account with all its data is deleted at sign-out or after 24 hours.
+- **Forecast vs actual:** after the days pass, enter what the meter read and see how close the
+  forecast was, day by day, using the same error measure as the model's tests. The admin page shows
+  the accuracy across all users (numbers only).
 - **Hour by hour:** typical hourly pattern for each building type, learned from the BDG2 hourly meters.
 - **Accounts:** email and password or Google, change password, sign out of all devices,
   and download or delete your data. There is no email reset link on purpose: emailing any user
@@ -51,6 +57,23 @@ Details: [`docs/model_card_nonresidential.md`](docs/model_card_nonresidential.md
 | Building type and size only | 58.3% | n/a |
 | Last month's bill | 12.9% | 5.5% |
 | 2–4 weeks of daily readings | 11.1% | 4.5% |
+
+### On Indian buildings
+
+The model learned from buildings in North America and Europe (BDG2). To check how it does in India,
+`ml/india/` runs the website's own prediction code on the seven IIIT-Delhi campus buildings in
+I-BLEND (2013–2017), with Delhi weather from Open-Meteo. The raw data is never committed: download
+it from the links below into `data/raw/iblend/`, then:
+
+```
+python ml/india/fetch_delhi_weather.py     # Delhi weather, 2013-2017 (needs internet)
+python ml/india/build_iblend_daily.py      # minute readings -> daily kWh per building
+python ml/india/evaluate_iblend.py         # writes reports/india_iblend_metrics.json
+```
+
+Data: Rashid, Singh & Singh (2019), *I-BLEND, a campus scale commercial and residential buildings
+electrical energy dataset*, figshare, https://doi.org/10.6084/m9.figshare.c.3893581.v1
+(paper: https://doi.org/10.1038/sdata.2019.15).
 
 ## Security
 

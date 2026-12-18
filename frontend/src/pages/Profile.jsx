@@ -26,8 +26,8 @@ export default function Profile() {
       <div className="page-head"><h1 className="page-title">Profile</h1></div>
       <div className="card profile-top">
         <span className="avatar-hero" ref={tilt}><span className="avatar-ring" aria-hidden="true" /><Avatar user={preview} size={96} />{saved > 0 && <span key={saved} className="spark-anchor center"><Sparkle /></span>}</span>
-        <div><h2>{name || user.email.split('@')[0]}</h2><p className="mute">{user.email}</p>
-          <p className="mute small">Signed in with {[user.has_google && 'Google', user.has_password && 'email and password'].filter(Boolean).join(' and ')}</p></div>
+        <div><h2>{name || user.email.split('@')[0]}</h2><p className="mute">{user.is_demo ? 'Demo account' : user.email}</p>
+          <p className="mute small">{user.is_demo ? 'No email or password. Deleted when you sign out or after 24 hours.' : `Signed in with ${[user.has_google && 'Google', user.has_password && 'email and password'].filter(Boolean).join(' and ')}`}</p></div>
       </div>
       <div className="card">
         <label className="field"><span>Display name</span><input id="dname" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>

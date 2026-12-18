@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     redis_url: str | None = None                  # shared rate-limit storage if >1 server instance
     weather_timeout_s: float = 8.0
 
+    # "Try the demo": a temporary account with no email or password, deleted after demo_hours.
+    demo_enabled: bool = True
+    demo_hours: int = 24
+    demo_max_active: int = 300                   # protects the free database from being filled up
+
     @model_validator(mode="after")
     def _check(self):
         if len(self.secret_key.get_secret_value()) < 32:

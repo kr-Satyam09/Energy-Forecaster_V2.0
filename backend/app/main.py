@@ -39,6 +39,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         migrate.upgrade(app.state.engine)
+        from .routes.auth import clean_old_demos
+        with app.state.SessionLocal() as db:
+            clean_old_demos(db, app.state.settings.demo_hours)      # demos left over from before a restart
         yield
         app.state.engine.dispose()
 

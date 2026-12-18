@@ -128,13 +128,14 @@ export function PlaceSearch({ value, onChange }) {
 }
 
 /* ---------- daily forecast chart: range band + line, draws itself in ---------- */
-export function DailyChart({ days }) {
+export function DailyChart({ days, actuals = {} }) {
   const box = useRef(null)
   const [w, setW] = useState(640)
   const [hover, setHover] = useState(null)
   useLayoutEffect(() => { setW(box.current.clientWidth || 640); const ro = new ResizeObserver(([e]) => setW(e.contentRect.width)); ro.observe(box.current); return () => ro.disconnect() }, [])
   const h = 280, pl = 52, pr = 16, pt = 18, pb = 44
-  const max = Math.max(...days.map(d => d.high)) * 1.08
+  const act = days.map(d => actuals[d.date] ?? null)
+  const max = Math.max(...days.map(d => d.high), ...act.filter(v => v != null)) * 1.08
   const X = i => pl + (days.length === 1 ? (w - pl - pr) / 2 : i * (w - pl - pr) / (days.length - 1))
   const Y = v => pt + (1 - v / max) * (h - pt - pb)
   const hi = days.map((d, i) => `${X(i)},${Y(d.high)}`), lo = days.map((d, i) => `${X(i)},${Y(d.low)}`).reverse()
@@ -144,7 +145,7 @@ export function DailyChart({ days }) {
   const dnum = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
   return (
     <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={h} role="img" aria-label={`Daily forecast chart. ${days.map(d => `${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh`).join(', ')}`}>
+      <svg width={w} height={h} role="img" aria-label={`Daily forecast chart. ${days.map((d, i) => `${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh${act[i] != null ? `, meter read ${fmt(act[i])}` : ''}`).join(', ')}`}>
         <defs><linearGradient id="bandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5CE1E6" stopOpacity=".28" /><stop offset="1" stopColor="#5CE1E6" stopOpacity=".06" /></linearGradient></defs>
         {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
           <text x={pl - 8} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t)}</text></g>)}
@@ -155,6 +156,7 @@ export function DailyChart({ days }) {
             <circle cx={X(i)} cy={Y(d.kwh)} r={hover === i ? 6 : 4} fill="var(--bg)" stroke="var(--cyan)" strokeWidth="2.5" className="pop" style={{ animationDelay: `${0.5 + i * 0.05}s` }} />
             {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 22} textAnchor="middle" className="ax">{dname(d.date)}</text>}
             {(days.length <= 8 || i % 2 === 0) && <text x={X(i)} y={h - 6} textAnchor="middle" className="ax">{dnum(d.date)}</text>}
+            {act[i] != null && <path d={`M${X(i)},${Y(act[i]) - 7} l7,7 l-7,7 l-7,-7z`} className="act-pt pop" style={{ animationDelay: `${0.2 + i * 0.05}s` }} />}
             <rect x={X(i) - 18} y={pt} width="36" height={h - pt - pb} fill="transparent" onMouseEnter={() => setHover(i)} aria-hidden="true" />
           </g>))}
         <text x={pl - 8} y={10} textAnchor="end" className="ax">kWh</text>
@@ -164,6 +166,7 @@ export function DailyChart({ days }) {
           <b>{dname(days[hover].date)} {dnum(days[hover].date)}</b>
           <span>{fmt(days[hover].kwh)} kWh</span>
           <span className="mute">Likely {fmt(days[hover].low)} to {fmt(days[hover].high)}</span>
+          {act[hover] != null && <span className="act-tip">Meter read {fmt(act[hover])} kWh</span>}
           <span className="mute">{days[hover].temp_min}° to {days[hover].temp_max}°C</span>
         </div>)}
     </div>

@@ -46,7 +46,6 @@ export function Computing({ inputs, bill, steps, done }) {
 /* ---------- feedback ---------- */
 export function Feedback({ forecastId }) {
   const [rating, setRating] = useState(0)
-  const [actual, setActual] = useState('')
   const [comment, setComment] = useState('')
   const [allow, setAllow] = useState(false)
   const [state, setState] = useState('idle')
@@ -54,36 +53,91 @@ export function Feedback({ forecastId }) {
   async function send(e) {
     e.preventDefault(); setErr(''); setState('sending')
     try {
-      await api('/api/feedback', { method: 'POST', body: { forecast_id: forecastId, rating: rating || null, actual_kwh: actual ? Number(actual) : null, comment: comment || null, allow_training: allow } })
+      await api('/api/feedback', { method: 'POST', body: { forecast_id: forecastId, rating: rating || null, comment: comment || null, allow_training: allow } })
       setState('sent')
     } catch (ex) { setErr(ex.message); setState('idle') }
   }
   if (state === 'sent') return <div className="card fb-done"><Icon name="check" /> Thanks. Your feedback is saved.</div>
   return (
     <form className="card feedback" onSubmit={send}>
-      <h3>How did this forecast do?</h3>
+      <h3>Rate this result</h3>
       <div className="stars" role="radiogroup" aria-label="Rating">
         {[1, 2, 3, 4, 5].map(n => (
           <button type="button" key={n} role="radio" aria-checked={rating === n} aria-label={`${n} out of 5`} onClick={() => setRating(n)} className={n <= rating ? 'on' : ''}>
             <Icon name="star" size={26} fill={n <= rating} />
           </button>))}
       </div>
-      <div className="fb-grid">
-        <label className="field"><span>Actual kWh for a day <span className="mute">(optional)</span></span>
-          <input type="number" min="0" step="any" inputMode="decimal" value={actual} onChange={e => setActual(e.target.value)} /></label>
-        <label className="field"><span>Comment <span className="mute">(optional)</span></span>
-          <input value={comment} maxLength={1000} onChange={e => setComment(e.target.value)} /></label>
-      </div>
+      <label className="field"><span>Comment <span className="mute">(optional)</span></span>
+        <input value={comment} maxLength={1000} onChange={e => setComment(e.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={allow} onChange={e => setAllow(e.target.checked)} />
-        <span>You may use my actual readings to improve the model</span></label>
+        <span>You may use my feedback to improve the model</span></label>
       {err && <p className="err">{err}</p>}
-      <button className="btn quiet" disabled={state === 'sending' || (!rating && !actual && !comment.trim())}>{state === 'sending' ? 'Sending…' : 'Send feedback'}</button>
+      <button className="btn quiet" disabled={state === 'sending' || (!rating && !comment.trim())}>{state === 'sending' ? 'Sending…' : 'Send feedback'}</button>
     </form>
+  )
+}
+
+/* ---------- forecast vs actual ---------- */
+const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
+const shortDay = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+
+function ActualsCard({ r, cmp, onSaved }) {
+  const today = localToday()
+  const past = r.days.filter(d => d.date < today)          // a day's units are known once it is over
+  const [vals, setVals] = useState(() => Object.fromEntries(r.days.map(d => [d.date, r.actuals?.[d.date] != null ? String(r.actuals[d.date]) : ''])))
+  const [allow, setAllow] = useState(!!r.actuals_allow_training)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState(!cmp)
+  if (!past.length) return (
+    <div className="card actuals"><h3>Forecast vs actual</h3>
+      <p className="mute">Come back after {shortDay(r.days[0].date)} to enter what your meter read. You’ll see how close the forecast was, day by day.</p></div>)
+  async function save(e) {
+    e.preventDefault(); setErr('')
+    const days = past.filter(d => vals[d.date] !== '').map(d => ({ date: d.date, kwh: Number(vals[d.date]) }))
+    if (days.some(d => !(d.kwh >= 0))) { setErr('Use numbers of 0 or more, in kWh (units).'); return }
+    setBusy(true)
+    try { const out = await api(`/api/forecasts/${r.forecast_id}/actuals`, { method: 'PUT', body: { days, allow_training: allow } }); onSaved(out); setOpen(!out.comparison) }
+    catch (ex) { setErr(ex.message) } finally { setBusy(false) }
+  }
+  const good = cmp && cmp.wape_pct != null && cmp.wape_pct <= 15
+  return (
+    <div className="card actuals">
+      <div className="sec-head"><h3>Forecast vs actual</h3>{cmp && !open && <button type="button" className="btn ghost sm" onClick={() => setOpen(true)}>Edit readings</button>}</div>
+      {cmp && <div className="act-sum">
+        <div className="kpi main"><span>Off by, on average</span><b>{fmt(cmp.wape_pct, 1)}<small>%</small></b><em className="mute">over {cmp.n_days} {cmp.n_days === 1 ? 'day' : 'days'}</em></div>
+        <div className="kpi"><span>Total</span><b className="kpi-text">{fmt(cmp.total_actual)} <small>kWh read</small></b>
+          <em className="mute">Forecast {fmt(cmp.total_predicted)} kWh ({cmp.total_error_pct > 0 ? '+' : ''}{fmt(cmp.total_error_pct, 1)}%)</em></div>
+        <div className="kpi"><span>Inside the likely range</span><b>{cmp.inside_range} <small>of {cmp.n_days} days</small></b></div>
+        <p className={'act-say ' + (good ? 'good' : '')}>{good ? 'Close. That’s in line with the model’s tested accuracy.' : 'Further off than usual. A bill or daily readings when you forecast makes the next one closer.'}</p>
+      </div>}
+      {open && <form onSubmit={save} className="act-form">
+        <p className="mute small">Enter the units (kWh) your meter recorded for each day that has passed. Leave a day blank if you don’t know it. Tip: read the meter at the same time every day; today’s reading minus yesterday’s is yesterday’s units. Smart-meter apps show daily units directly.</p>
+        <div className="act-rows">
+          <div className="act-row head" aria-hidden="true"><span>Day</span><span>Forecast</span><span>Meter read (kWh)</span></div>
+          {past.map(d => (
+            <label key={d.date} className="act-row">
+              <span>{shortDay(d.date)}</span>
+              <span className="mute narrow">{fmt(d.kwh)} <small>({fmt(d.low)} to {fmt(d.high)})</small></span>
+              <input type="number" min="0" step="any" inputMode="decimal" value={vals[d.date]} aria-label={`Meter reading for ${shortDay(d.date)} in kWh`}
+                onChange={e => setVals(v => ({ ...v, [d.date]: e.target.value }))} />
+            </label>))}
+        </div>
+        {past.length < r.days.length && <p className="mute small">{r.days.length - past.length} more {r.days.length - past.length === 1 ? 'day' : 'days'} can be added once {r.days.length - past.length === 1 ? 'it is' : 'they are'} over.</p>}
+        <label className="check"><input type="checkbox" checked={allow} onChange={e => setAllow(e.target.checked)} />
+          <span>You may use these readings to improve the model (optional)</span></label>
+        {err && <p className="err" role="alert">{err}</p>}
+        <div className="cta"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Compare with the forecast'}</button>
+          {cmp && <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Cancel</button>}</div>
+      </form>}
+    </div>
   )
 }
 
 /* ---------- forecast result ---------- */
 export function ForecastResult({ r }) {
+  const [cmp, setCmp] = useState(r.comparison || null)
+  const [actuals, setActuals] = useState(r.actuals || {})
   const peak = r.days.reduce((a, d) => (d.kwh > a.kwh ? d : a), r.days[0])
   const [sel, setSel] = useState(0)
   const sd = r.days[sel], sdate = new Date(sd.date + 'T00:00:00')
@@ -105,7 +159,8 @@ export function ForecastResult({ r }) {
         <div className="kpi"><span>Daily average</span><b><CountUp value={r.total_kwh / r.days.length} /> <small>kWh</small></b></div>
         <div className="kpi"><span>Busiest day</span><b>{fmt(peak.kwh)} <small>kWh</small></b><em className="mute">{dname(peak.date)}</em></div>
       </div>
-      <div className="card"><DailyChart days={r.days} /><p className="mute small">Line: most likely value. Shaded area: the range we expect 8 times out of 10.</p></div>
+      <div className="card"><DailyChart days={r.days} actuals={actuals} /><p className="mute small">Line: most likely value. Shaded area: the range we expect 8 times out of 10.{Object.keys(actuals).length ? ' Amber diamonds: what the meter read.' : ''}</p></div>
+      {r.forecast_id && <ActualsCard r={{ ...r, actuals }} cmp={cmp} onSaved={out => { setCmp(out.comparison); setActuals(out.actuals) }} />}
       <Notices items={r.warnings} />
       <p className="weather-note mute small"><Icon name="info" size={16} /> Temperature and humidity{r.location ? ` for ${r.location.split(',')[0]}` : ''} were fetched automatically for each day, so you don’t need to enter them. Pick a day to see its hours.</p>
       <div className="daylist" role="listbox" aria-label="Days">{r.days.map((d, i) => (

@@ -1,6 +1,6 @@
 import datetime as dt
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -22,6 +22,7 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(500))               # Google photo (googleusercontent only)
     avatar_source: Mapped[str] = mapped_column(String(10), default="generated")  # "generated" | "google"
     avatar_seed: Mapped[int] = mapped_column(Integer, default=0)               # which generated avatar (0-11)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # deleted after 24 h
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -52,6 +53,10 @@ class Forecast(Base):
     total_kwh: Mapped[float] = mapped_column(Float)
     result: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # What the meter really read, entered later by the user: {"2026-12-20": 812.5, ...}
+    actuals: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    actuals_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    actuals_allow_training: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # explicit opt-in
 
 
 class Feedback(Base):

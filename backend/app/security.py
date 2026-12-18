@@ -84,14 +84,14 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def start_session(db: DB, response: Response, user: User, settings) -> None:
+def start_session(db: DB, response: Response, user: User, settings, hours: float | None = None) -> None:
     now = utcnow()
     db.execute(delete(Session).where(Session.user_id == user.id, Session.expires_at < now))
     token = secrets.token_urlsafe(32)
-    expires = now + dt.timedelta(days=settings.session_days)
-    db.add(Session(token_hash=_hash_token(token), user_id=user.id, expires_at=expires))
+    life = dt.timedelta(hours=hours) if hours else dt.timedelta(days=settings.session_days)
+    db.add(Session(token_hash=_hash_token(token), user_id=user.id, expires_at=now + life))
     db.commit()
-    response.set_cookie(cookie_name(settings, "session"), token, max_age=settings.session_days * 86400,
+    response.set_cookie(cookie_name(settings, "session"), token, max_age=int(life.total_seconds()),
                         httponly=True, secure=settings.secure_cookies, samesite="lax", path="/")
 
 

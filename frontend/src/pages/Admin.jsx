@@ -23,10 +23,17 @@ export default function Admin() {
       {err && <p className="err">{err}</p>}
       {!stats ? <Skeleton rows={2} height="6rem" /> : <>
         <div className="kpis four">
-          <div className="kpi main"><span>Users</span><b>{fmt(stats.users)}</b></div>
+          <div className="kpi main"><span>Users</span><b>{fmt(stats.users)}</b><em className="mute">{fmt(stats.demo_visitors_24h || 0)} demo visits in 24 hours</em></div>
           <div className="kpi"><span>Forecasts and plans</span><b>{fmt(stats.forecasts)}</b><em className="mute">{fmt(stats.forecasts_24h)} in the last 24 hours</em></div>
           <div className="kpi"><span>Used a bill or readings</span><b>{fmt(stats.forecasts_with_bill)}</b></div>
           <div className="kpi"><span>Feedback</span><b>{fmt(stats.feedback)}</b><em className="mute">{stats.avg_rating ? `Average rating ${stats.avg_rating.toFixed(1)} of 5` : 'No ratings yet'}, {fmt(stats.feedback_training_opt_in)} allow training</em></div>
+        </div>
+        <div className="card"><h3>Accuracy on real buildings</h3>
+          {!stats.real_world?.forecasts_checked ? <p className="mute">No one has entered meter readings yet. Numbers appear here once users check their forecasts.</p> : <>
+            <p>{fmt(stats.real_world.forecasts_checked)} forecasts checked, {fmt(stats.real_world.days_checked)} days. {fmt(stats.real_world.inside_range_pct, 1)}% of days fell inside the shown range (the target is 80%).</p>
+            <div className="hbars">{Object.entries(stats.real_world.wape_pct_by_input).map(([m, v]) => (
+              <div key={m} className="hbar"><span>{m === 'bill' ? 'With a bill' : m === 'readings' ? 'With daily readings' : 'No bill (typical)'}</span><div><i style={{ width: `${Math.min(v, 100)}%` }} /></div><b>{fmt(v, 1)}%</b></div>))}</div>
+            <p className="mute small">Average daily error (WAPE), the same measure as the model’s published tests.</p></>}
         </div>
         <div className="card"><h3>By building type</h3>
           {cats.length === 0 ? <p className="mute">No forecasts yet.</p> : <div className="hbars">{cats.map(([c, n]) => (
