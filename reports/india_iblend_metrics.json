@@ -1,0 +1,291 @@
+{
+  "buildings": 7,
+  "forecasts": 263,
+  "forecast_days": 3587,
+  "overall": {
+    "flat": {
+      "wape": 0.17690888443004155,
+      "week_total_median_ape": 0.08832797763458596
+    },
+    "typical": {
+      "wape": 1.9083046587425716,
+      "week_total_median_ape": 1.6440369530172445,
+      "inside_shown_range": 0.4583217173125174
+    },
+    "bill": {
+      "wape": 0.14765201400492511,
+      "week_total_median_ape": 0.07431900228082348,
+      "inside_shown_range": 0.7345971563981043
+    },
+    "readings": {
+      "wape": 0.1258069727077779,
+      "week_total_median_ape": 0.06777619206301912,
+      "inside_shown_range": 0.7385001393922498
+    }
+  },
+  "per_building": {
+    "Academic": {
+      "category": "Education",
+      "flat": {
+        "wape": 0.20145160521254976,
+        "week_total_median_ape": 0.07003036131527574
+      },
+      "typical": {
+        "wape": 1.578349166493602,
+        "week_total_median_ape": 1.5740415832186752,
+        "inside_shown_range": 0.7918918918918919
+      },
+      "bill": {
+        "wape": 0.15643122048627675,
+        "week_total_median_ape": 0.07339875637249717,
+        "inside_shown_range": 0.6824324324324325
+      },
+      "readings": {
+        "wape": 0.11678670808083132,
+        "week_total_median_ape": 0.07287460120861516,
+        "inside_shown_range": 0.7337837837837838
+      }
+    },
+    "Boys hostel": {
+      "category": "Lodging & dormitory",
+      "flat": {
+        "wape": 0.1772833581051865,
+        "week_total_median_ape": 0.08038090341884474
+      },
+      "typical": {
+        "wape": 1.1449075519634568,
+        "week_total_median_ape": 1.1310176683952358,
+        "inside_shown_range": 0.23968565815324164
+      },
+      "bill": {
+        "wape": 0.15568604881514733,
+        "week_total_median_ape": 0.06837080904292377,
+        "inside_shown_range": 0.6738703339882122
+      },
+      "readings": {
+        "wape": 0.1430455586876794,
+        "week_total_median_ape": 0.0686468035021556,
+        "inside_shown_range": 0.6719056974459725
+      }
+    },
+    "Dining": {
+      "category": "Retail & food",
+      "flat": {
+        "wape": 0.13330585457456476,
+        "week_total_median_ape": 0.09431375023737285
+      },
+      "typical": {
+        "wape": 3.920847784895705,
+        "week_total_median_ape": 4.022277922276816,
+        "inside_shown_range": 0.12079510703363915
+      },
+      "bill": {
+        "wape": 0.11650035645758743,
+        "week_total_median_ape": 0.08179568184669793,
+        "inside_shown_range": 0.9510703363914373
+      },
+      "readings": {
+        "wape": 0.10609700031309637,
+        "week_total_median_ape": 0.06764527890891722,
+        "inside_shown_range": 0.9480122324159022
+      }
+    },
+    "Facilities": {
+      "category": "Office",
+      "flat": {
+        "wape": 0.12355478465547974,
+        "week_total_median_ape": 0.07384832834270331
+      },
+      "typical": {
+        "wape": 0.29339566928736033,
+        "week_total_median_ape": 0.24394293249746085,
+        "inside_shown_range": 0.9953775038520801
+      },
+      "bill": {
+        "wape": 0.09938811834411315,
+        "week_total_median_ape": 0.04660316192641274,
+        "inside_shown_range": 0.8305084745762712
+      },
+      "readings": {
+        "wape": 0.09375398301785332,
+        "week_total_median_ape": 0.04824606385186418,
+        "inside_shown_range": 0.7904468412942989
+      }
+    },
+    "Girls hostel": {
+      "category": "Lodging & dormitory",
+      "flat": {
+        "wape": 0.14207855815916143,
+        "week_total_median_ape": 0.06015122668753036
+      },
+      "typical": {
+        "wape": 1.437444836905233,
+        "week_total_median_ape": 1.415537710854506,
+        "inside_shown_range": 0.021479713603818614
+      },
+      "bill": {
+        "wape": 0.11656799524340691,
+        "week_total_median_ape": 0.05564802670856507,
+        "inside_shown_range": 0.8257756563245824
+      },
+      "readings": {
+        "wape": 0.11182283536445453,
+        "week_total_median_ape": 0.04810106255657224,
+        "inside_shown_range": 0.8090692124105012
+      }
+    },
+    "Lecture": {
+      "category": "Education",
+      "flat": {
+        "wape": 0.27280692998028067,
+        "week_total_median_ape": 0.12086527977998442
+      },
+      "typical": {
+        "wape": 11.358328161133738,
+        "week_total_median_ape": 12.571831474593335,
+        "inside_shown_range": 0.0
+      },
+      "bill": {
+        "wape": 0.252567614822001,
+        "week_total_median_ape": 0.1222497513317757,
+        "inside_shown_range": 0.5043478260869565
+      },
+      "readings": {
+        "wape": 0.21098837472337284,
+        "week_total_median_ape": 0.09168172125910704,
+        "inside_shown_range": 0.5130434782608696
+      }
+    },
+    "Library": {
+      "category": "Education",
+      "flat": {
+        "wape": 0.32047985784466104,
+        "week_total_median_ape": 0.14775000219769852
+      },
+      "typical": {
+        "wape": 2.385965894498745,
+        "week_total_median_ape": 2.6741045362798475,
+        "inside_shown_range": 0.4031936127744511
+      },
+      "bill": {
+        "wape": 0.2846130569810202,
+        "week_total_median_ape": 0.1585966839113433,
+        "inside_shown_range": 0.4431137724550898
+      },
+      "readings": {
+        "wape": 0.2304424616761107,
+        "week_total_median_ape": 0.10717503533298026,
+        "inside_shown_range": 0.46506986027944114
+      }
+    }
+  },
+  "yearly_level": {
+    "Academic": {
+      "actual_kwh_per_m2_year": 42.8,
+      "model_p10_p50_p90": [
+        32.7,
+        107.6,
+        338.5
+      ]
+    },
+    "Boys hostel": {
+      "actual_kwh_per_m2_year": 40.7,
+      "model_p10_p50_p90": [
+        46.4,
+        84.7,
+        175.9
+      ]
+    },
+    "Dining": {
+      "actual_kwh_per_m2_year": 41.7,
+      "model_p10_p50_p90": [
+        48.5,
+        193.9,
+        378.1
+      ]
+    },
+    "Facilities": {
+      "actual_kwh_per_m2_year": 100.5,
+      "model_p10_p50_p90": [
+        53.7,
+        123.4,
+        281.0
+      ]
+    },
+    "Girls hostel": {
+      "actual_kwh_per_m2_year": 35.1,
+      "model_p10_p50_p90": [
+        46.4,
+        84.7,
+        175.9
+      ]
+    },
+    "Lecture": {
+      "actual_kwh_per_m2_year": 7.0,
+      "model_p10_p50_p90": [
+        32.7,
+        107.6,
+        338.5
+      ]
+    },
+    "Library": {
+      "actual_kwh_per_m2_year": 32.4,
+      "model_p10_p50_p90": [
+        32.7,
+        107.6,
+        338.5
+      ]
+    }
+  },
+  "overall_same_cleaning_as_training": {
+    "buildings": [
+      "Academic",
+      "Boys hostel",
+      "Dining",
+      "Facilities",
+      "Girls hostel",
+      "Library"
+    ],
+    "flat": {
+      "wape": 0.17662551855799186,
+      "week_total_median_ape": 0.08496495442293261
+    },
+    "typical": {
+      "wape": 1.8803811058142432,
+      "week_total_median_ape": 1.5893451726210706,
+      "inside_shown_range": 0.4735023041474654
+    },
+    "bill": {
+      "wape": 0.1473420024656224,
+      "week_total_median_ape": 0.07186320888475616,
+      "inside_shown_range": 0.7422235023041475
+    },
+    "readings": {
+      "wape": 0.12555527308109551,
+      "week_total_median_ape": 0.06751436575481534,
+      "inside_shown_range": 0.7459677419354839
+    }
+  },
+  "model_version": "nonresidential-1.1.0",
+  "setup": {
+    "history_days": 30,
+    "horizon_days": 14,
+    "start_every_days": 28,
+    "data": "I-BLEND, IIIT-Delhi, 2013-2017 (Rashid, Singh & Singh 2019)",
+    "weather": "Open-Meteo archive (CC BY 4.0)"
+  },
+  "bdg2_for_comparison": {
+    "flat": {
+      "wape": 0.13751818239688873,
+      "week_total_median_ape": 0.053673937916755676
+    },
+    "bill": {
+      "wape": 0.12856436504475208,
+      "week_total_median_ape": 0.05458023682131605
+    },
+    "readings": {
+      "wape": 0.11100568762321622,
+      "week_total_median_ape": 0.04539025595327551
+    }
+  }
+}

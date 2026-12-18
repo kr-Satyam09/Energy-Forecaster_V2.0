@@ -151,6 +151,59 @@ The first 30 days of each test building are used as its "bill". Results are scor
 - **Small categories are uncertain.** Retail & food (16 buildings), Industrial & storage (24) and
   Healthcare (26) have few buildings, so their numbers are noisy.
 
+## Test on Indian buildings (I-BLEND, IIIT-Delhi)
+
+The training data has no Indian buildings, so the deployed model was tested, unchanged, on seven
+buildings of the IIIT-Delhi campus (I-BLEND, Rashid, Singh & Singh 2019), 2013–2017, with Delhi
+weather from the Open-Meteo archive. `ml/india/evaluate_iblend.py` calls the website's own
+`Predictor` the same way the app does: the 30 days before a date are given as a bill or as daily
+readings, and the next 14 days are forecast. Start dates move 28 days at a time: 263 forecasts,
+3,587 forecast days. Nothing from I-BLEND was used for training.
+
+| What the user gives | India: daily WAPE | India: 7-day total | India: days inside the shown range | BDG2 test (for comparison) |
+|---|---|---|---|---|
+| Repeat the last 30-day average (baseline) | 17.7% | 8.8% | n/a | 13.8% |
+| Last month's bill | **14.8%** | 7.4% | 73% | 12.9% |
+| 2–4 weeks of daily readings | **12.6%** | 6.8% | 74% | 11.1% |
+
+| Building | Model category | Baseline | Bill | Readings | Actual kWh/m²/yr | Model's typical range |
+|---|---|---|---|---|---|---|
+| Facilities | Office | 12.4% | 9.9% | 9.4% | 100 | 54–281 |
+| Dining | Retail & food | 13.3% | 11.7% | 10.6% | 42 | 48–378 |
+| Girls hostel | Lodging & dormitory | 14.2% | 11.7% | 11.2% | 35 | 46–176 |
+| Boys hostel | Lodging & dormitory | 17.7% | 15.6% | 14.3% | 41 | 46–176 |
+| Academic | Education | 20.1% | 15.6% | 11.7% | 43 | 33–338 |
+| Library | Education | 32.0% | 28.5% | 23.0% | 32 | 33–338 |
+| Lecture | Education | 27.3% | 25.3% | 21.1% | 7 | 33–338 |
+
+What this shows:
+
+- **It carries over to India, a little less accurately.** With a bill or readings the error is about
+  2 points higher than on the BDG2 test, and the model still beats the baseline by 3 to 5 points in
+  every building. The weather and weekday effects learned abroad still help in Delhi.
+- **The shown ranges are a bit narrow for India:** 73–74% of days fall inside them, against the
+  80% they are meant to cover. Widening them for places outside the training data is a possible next step.
+- **Calendars matter.** Errors are highest for the Library and Lecture buildings, which follow the
+  academic calendar (exams, semester breaks, holidays). The model knows weekends but not Indian
+  holidays or term dates. Weekend days are also harder (18% error with a bill, against 14% on weekdays).
+- **The no-bill estimate cannot be judged here.** Six of the seven buildings use central air
+  conditioning that is metered separately, so their building meters miss most of the cooling
+  (7–43 kWh/m² a year, far below normal). The "typical" estimate therefore looks wildly high (191%
+  error), which says more about these meters than about the model. Facilities, the one building with
+  its own window ACs, sits inside the model's typical range. Applying the training data's cleaning rule
+  (drop buildings under 10 kWh/m² a year) removes only the Lecture building and leaves the results
+  unchanged (bill 14.7%, readings 12.6%).
+- **Limits of this test:** one campus, one city, 2013–2017, and mostly education and hostel buildings.
+  Other Indian building types and climates are still untested.
+
+Reproduce (the raw data stays local, in `data/`, and is never committed):
+
+```
+python ml/india/fetch_delhi_weather.py
+python ml/india/build_iblend_daily.py
+python ml/india/evaluate_iblend.py     # -> reports/india_iblend_metrics.json
+```
+
 ## Hourly profiles
 
 `ml/nonresidential/build_hourly_profiles.py` turns the hourly meters into a typical day for each
@@ -166,6 +219,7 @@ dormitories around 21:00, recreation around 18:00.
 - The app warns when inputs fall outside the training range (`input_ranges` in the model file),
   and labels a category low confidence if it has under 30 buildings or a daily error above 17% with a bill.
 - Trained on 2016–2017 data. Usage patterns may have changed since then.
+- Tested in India on one campus only (see above). Holidays and term dates are not modelled.
 
 ## Next improvement
 

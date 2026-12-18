@@ -62,8 +62,19 @@ Details: [`docs/model_card_nonresidential.md`](docs/model_card_nonresidential.md
 
 The model learned from buildings in North America and Europe (BDG2). To check how it does in India,
 `ml/india/` runs the website's own prediction code on the seven IIIT-Delhi campus buildings in
-I-BLEND (2013–2017), with Delhi weather from Open-Meteo. The raw data is never committed: download
-it from the links below into `data/raw/iblend/`, then:
+I-BLEND (2013–2017), with Delhi weather from Open-Meteo. Nothing from I-BLEND was used in training.
+
+| What the user gives | India (7 buildings, 263 forecasts) | BDG2 test |
+|---|---|---|
+| Repeat last month's average (baseline) | 17.7% | 13.8% |
+| Last month's bill | **14.8%** | 12.9% |
+| 2–4 weeks of daily readings | **12.6%** | 11.1% |
+
+It carries over with about 2 points more error, and still beats the baseline in every building.
+Academic-calendar buildings (library, lecture halls) are hardest, because holidays and term dates are not
+modelled. Details and limits: [model card](docs/model_card_nonresidential.md#test-on-indian-buildings-i-blend-iiit-delhi).
+
+The raw data is never committed: download it from the links below into `data/raw/iblend/`, then:
 
 ```
 python ml/india/fetch_delhi_weather.py     # Delhi weather, 2013-2017 (needs internet)

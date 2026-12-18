@@ -96,6 +96,11 @@ def main():
         levels[b] = {"actual_kwh_per_m2_year": round(float(g["kwh"].mean() * 365 / g["sqm"].iloc[0]), 1),
                      "model_p10_p50_p90": [round(t[k], 1) for k in ("p10", "p50", "p90")]}
     res["yearly_level"] = levels
+    # The BDG2 training data drops buildings using under 10 kWh/m2 a year (a meter that misses most
+    # loads). The same rule here removes the Lecture building, so this is the like-for-like number.
+    from ml.nonresidential import prepare as P
+    keep = [b for b, lv in levels.items() if P.EUI_MIN <= lv["actual_kwh_per_m2_year"] <= P.EUI_MAX]
+    res["overall_same_cleaning_as_training"] = {"buildings": keep, **summarise(R[R["building"].isin(keep)])["overall"]}
     res["model_version"] = pred.version
     res["setup"] = {"history_days": BILL_DAYS, "horizon_days": HORIZON, "start_every_days": STEP,
                     "data": "I-BLEND, IIIT-Delhi, 2013-2017 (Rashid, Singh & Singh 2019)",
@@ -110,6 +115,9 @@ def main():
     for m in MODES:
         print(f"{m:10s} {o[m]['wape']:11.1%} {o[m]['week_total_median_ape']:12.1%} "
               f"{o[m].get('inside_shown_range', float('nan')):13.0%}")
+    o2 = res["overall_same_cleaning_as_training"]
+    print(f"\nSame cleaning rule as training ({len(o2['buildings'])} buildings): "
+          + ", ".join(f"{m} {o2[m]['wape']:.1%}" for m in ("flat", "bill", "readings")))
     print(f"\n{'building':13s} {'category':20s} {'flat':>6s} {'bill':>6s} {'readings':>9s} {'actual kWh/m2/yr':>17s} {'model p10-p90':>14s}")
     for bname, r in res["per_building"].items():
         lv = levels[bname]

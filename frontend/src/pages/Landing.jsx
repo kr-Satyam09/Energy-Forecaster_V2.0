@@ -138,7 +138,8 @@ export default function Landing() {
           <li><Icon name="check" /> Schools, colleges, offices, libraries, dormitories, gyms, clinics, shops, warehouses</li>
           <li><Icon name="check" /> Live weather for any city, up to 14 days ahead</li>
           <li><Icon name="check" /> Homes and malls: the appliance planner estimates units and the bill from what you will install</li>
-          <li><Icon name="alert" /> Hot climates such as Indian summers are beyond the training data, so they are flagged</li>
+          <li><Icon name="check" /> Tested on seven IIIT-Delhi campus buildings: about 15% daily error with a bill, 13% with daily readings</li>
+          <li><Icon name="alert" /> Very hot days beyond the training data are flagged. Indian holidays and term dates are not modelled yet</li>
         </ul>
       </section>
 

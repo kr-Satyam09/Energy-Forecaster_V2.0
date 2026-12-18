@@ -87,7 +87,8 @@ class Predictor:
                 "error_with_readings": round(self.read_wape[c], 3),
             } for c in self.categories],
             "not_covered": ["Private houses", "Shopping malls", "Buildings outside North America and Europe "
-                            "are not in the training data; forecasts there are extrapolations."],
+                            "are not in the training data. Tested on seven Indian campus buildings (IIIT-Delhi): "
+                            "about 15% daily error with a bill."],
         }
 
     # ---------- prediction ----------
