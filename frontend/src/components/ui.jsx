@@ -22,6 +22,12 @@ const P = {
   plug: 'M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+  bill: 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  help: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
+  next: 'M9 18l6-6-6-6',
+  close: 'M18 6L6 18M6 6l12 12',
+  building: 'M4 21V4h10v17M14 9h6v12M7.5 8h3M7.5 12h3M7.5 16h3M16.5 13h1M16.5 17h1M2 21h20',
 }
 export function Icon({ name, size = 20, fill = false }) {
   return (
@@ -270,9 +276,13 @@ export function ThemeButton({ label = false }) {
 
 /* ---------- floor area in m² or ft² (always sent to the server in m²) ---------- */
 const FT2 = 10.7639
-export function AreaField({ id, label, value, onChange, hint, placeholder }) {
+export function AreaField({ id, label, value, onChange, hint, placeholder, helper = false }) {
   const [unit, setUnit] = useState(getPrefs().unit || 'm2')
   const [disp, setDisp] = useState(() => (value ? (unit === 'ft2' ? String(Math.round(value * FT2)) : String(value)) : ''))
+  useEffect(() => {        // the value was set from outside (the floor-area helper): show it
+    const shown = disp === '' ? null : unit === 'ft2' ? Number(disp) / FT2 : Number(disp)
+    if (value !== '' && value != null && (shown == null || Math.abs(Number(value) - shown) > 0.6)) setDisp(unit === 'ft2' ? String(Math.round(Number(value) * FT2)) : String(Math.round(Number(value))))
+  }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
   const change = v => { setDisp(v); onChange(v === '' ? '' : String(unit === 'ft2' ? Number(v) / FT2 : Number(v))) }
   const switchTo = u => {
     if (u === unit) return
@@ -281,15 +291,41 @@ export function AreaField({ id, label, value, onChange, hint, placeholder }) {
   }
   const other = value ? (unit === 'ft2' ? `About ${fmt(Number(value))} m².` : `About ${fmt(Number(value) * FT2)} square feet.`) : hint
   return (
-    <label className="field" htmlFor={id}>
-      <span className="area-head">{label}
-        <span className="unit-switch" role="group" aria-label="Unit">
-          <button type="button" aria-pressed={unit === 'm2'} onClick={() => switchTo('m2')}>m²</button>
-          <button type="button" aria-pressed={unit === 'ft2'} onClick={() => switchTo('ft2')}>ft²</button>
-        </span></span>
-      <input id={id} type="number" min="1" inputMode="decimal" value={disp} onChange={e => change(e.target.value)} placeholder={placeholder} />
-      <small>{other}</small>
-    </label>
+    <div className="area-wrap">
+      <label className="field" htmlFor={id}>
+        <span className="area-head">{label}
+          <span className="unit-switch" role="group" aria-label="Unit">
+            <button type="button" aria-pressed={unit === 'm2'} onClick={() => switchTo('m2')}>m²</button>
+            <button type="button" aria-pressed={unit === 'ft2'} onClick={() => switchTo('ft2')}>ft²</button>
+          </span></span>
+        <input id={id} type="number" min="1" inputMode="decimal" value={disp} onChange={e => change(e.target.value)} placeholder={placeholder} />
+        <small>{other}</small>
+      </label>
+      {helper && <AreaHelper unit={unit} onUse={m2 => onChange(String(Math.round(m2)))} />}
+    </div>
+  )
+}
+
+/* "Don't know the floor area?": length x width of one floor, times the number of floors. */
+function AreaHelper({ unit, onUse }) {
+  const [h, setH] = useState({ len: '', wid: '', floors: '1' })
+  const u = unit === 'ft2' ? 'feet' : 'metres'
+  const one = Number(h.len) * Number(h.wid)
+  const total = one * Number(h.floors)
+  const m2 = unit === 'ft2' ? total / FT2 : total
+  return (
+    <details className="area-help">
+      <summary>Don’t know the floor area? Work it out</summary>
+      <div className="ah-grid">
+        <label className="field"><span>Length of one floor ({u})</span><input type="number" min="0" inputMode="decimal" value={h.len} onChange={e => setH({ ...h, len: e.target.value })} /></label>
+        <label className="field"><span>Width ({u})</span><input type="number" min="0" inputMode="decimal" value={h.wid} onChange={e => setH({ ...h, wid: e.target.value })} /></label>
+        <label className="field"><span>Floors</span><input type="number" min="1" max="200" value={h.floors} onChange={e => setH({ ...h, floors: e.target.value })} /></label>
+      </div>
+      <div className="ah-out">
+        <span className="mute small">{total > 0 ? `${fmt(Number(h.len))} × ${fmt(Number(h.wid))} × ${fmt(Number(h.floors))} floors = ${fmt(total)} ${unit === 'ft2' ? 'ft²' : 'm²'}` : 'Pace it out or use a measuring tape. A rough number is fine.'}</span>
+        <button type="button" className="btn ghost sm" disabled={!(m2 >= 10)} onClick={() => onUse(m2)}>Use this</button>
+      </div>
+    </details>
   )
 }
 

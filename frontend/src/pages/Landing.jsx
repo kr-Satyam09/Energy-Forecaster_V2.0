@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
+import Tour, { tourSeen } from '../components/Tour.jsx'
 import ParticleField from '../components/ParticleField.jsx'
 import FlowMap from '../components/FlowMap.jsx'
 import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
@@ -15,19 +16,31 @@ const DEMO_INPUTS = [
   { id: 'bill', label: 'Recent bill (optional)', value: '31,200 kWh', feeds: 'level', optional: true },
 ]
 
-/* One click into the real app with a temporary account: no email, no password, deleted after 24 hours. */
+/* One click into the real app with a temporary account: no email, no password, deleted after 24 hours.
+   First-time visitors see the one-minute guide first; its last button starts the demo. */
 export function DemoButton({ className = 'btn ghost big', children = 'Try the demo, no sign-up' }) {
   const { startDemo } = useAuth()
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [tour, setTour] = useState(false)
   const go = async () => {
-    setBusy(true); setErr('')
+    setTour(false); setBusy(true); setErr('')
     try { await startDemo(); nav('/app') } catch (e) { setErr(e.message); setBusy(false) }
   }
   return <>
-    <button type="button" className={className} onClick={go} disabled={busy}><Icon name="bolt" /> {busy ? 'Opening the demo…' : children}</button>
+    <button type="button" className={className} onClick={() => (tourSeen() ? go() : setTour(true))} disabled={busy}><Icon name="bolt" /> {busy ? 'Opening the demo…' : children}</button>
     {err && <p className="err demo-err" role="alert">{err}</p>}
+    <Tour open={tour} onClose={() => setTour(false)} finish={{ label: 'Start the demo', run: go }} />
+  </>
+}
+
+/* "How it works": the same guide, any time. */
+export function TourButton({ className = 'btn quiet', children = 'How it works (1 minute)' }) {
+  const [open, setOpen] = useState(false)
+  return <>
+    <button type="button" className={className} onClick={() => setOpen(true)}><Icon name="help" /> {children}</button>
+    <Tour open={open} onClose={() => setOpen(false)} />
   </>
 }
 
@@ -77,6 +90,7 @@ export default function Landing() {
             <DemoButton />
           </div>
           <p className="free">Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.</p>
+          <TourButton className="btn quiet tour-link" />
         </div>
         <div className="floaters" aria-hidden="true">
           <div className="floater f1"><span className="dot amber" />Office, Dehradun<b>1,040 kWh tomorrow</b></div>

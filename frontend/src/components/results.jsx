@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom'
 import React, { useEffect, useState } from 'react'
 import { BillPanel, HourlyCurve, useTariff } from './insights.jsx'
 import { rupees, yearBills } from '../tariff.js'
+import { ApplianceStory, BillStory, ForecastStory, PlanStory } from './story.jsx'
 import { api, fmt } from '../api.js'
 import FlowMap from './FlowMap.jsx'
 import { CountUp, DailyChart, Icon, MonthCombo, Notices, Sparkle } from './ui.jsx'
@@ -154,6 +156,7 @@ export function ForecastResult({ r }) {
           <span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span>
         </div>
       </div>
+      <ForecastStory r={r} cmp={cmp} />
       <div className="kpis">
         <div className="kpi main"><span>Total</span><b><CountUp value={r.total_kwh} /> <small>kWh</small></b><em className="mute">Likely {fmt(r.total_low)} to {fmt(r.total_high)} kWh</em></div>
         <div className="kpi"><span>Daily average</span><b><CountUp value={r.total_kwh / r.days.length} /> <small>kWh</small></b></div>
@@ -185,7 +188,7 @@ function useMonthBills(kwh) {
   return ready ? yearBills(kwh, t).months.map(m => m.total) : null
 }
 
-export function PlanResult({ r, area }) {
+export function PlanResult({ r, area, place }) {
   const bills = useMonthBills(r.months.map(m => m.kwh))
   const peak = r.months.reduce((a, m) => (m.kwh > a.kwh ? m : a), r.months[0])
   const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -196,6 +199,7 @@ export function PlanResult({ r, area }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{r.category}{area ? `, ${fmt(area)} m²` : ''}{r.location ? `, ${r.location}` : ''}</p><h2>Estimated yearly electricity</h2></div>
         <div className="badges"><span className="badge amber">Planning estimate</span><span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span></div>
       </div>
+      <PlanStory r={r} area={area} place={place} />
       <div className="kpis">
         <div className="kpi main"><span>Most likely per year</span><b><CountUp value={r.total_kwh / 1000} digits={0} /> <small>MWh</small></b><em className="mute">{fmt(r.total_kwh)} kWh</em></div>
         <div className="kpi"><span>Per m² per year</span><b><CountUp value={r.kwh_per_m2_year} /> <small>kWh</small></b></div>
@@ -275,6 +279,7 @@ export function ApplianceResult({ r }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{r.category}{r.title ? `, ${r.title}` : ''}</p><h2>Appliance estimate</h2></div>
         <div className="badges"><span className="badge amber">From your appliance list</span></div>
       </div>
+      <ApplianceStory r={r} />
       <div className="kpis">
         <div className="kpi main"><span>Units per year</span><b><CountUp value={r.total_kwh} /> <small>kWh</small></b><em className="mute">about {fmt(r.total_kwh / 12)} a month</em></div>
         <div className="kpi"><span>Highest month</span><b>{MONTH[peak.month - 1]}</b><em className="mute">{fmt(peak.kwh)} kWh</em></div>
@@ -298,6 +303,51 @@ export function ApplianceResult({ r }) {
       </div>}
       <BillPanel kind="year" monthly={r.months.map(m => m.kwh)} />
       <Notices items={r.warnings} />
+      {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
+    </div>
+  )
+}
+
+/* ---------- bill check result ---------- */
+export function BillResult({ r }) {
+  const cw = r.compared_with
+  const tp = r.typical_per_month
+  return (
+    <div className="result rise">
+      <div className="res-head">
+        <div className="spark-anchor"><Sparkle /><p className="mute">{cw.kind === 'home' ? cw.label : `${r.category}, ${fmt(cw.floor_area_m2)} m²`}</p><h2>Bill check</h2></div>
+        <div className="badges"><span className="badge amber">{new Date(r.start_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} to {new Date(r.end_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+      </div>
+      <BillStory r={r} />
+      <div className="card gauge-card">
+        <h3>Compared with {cw.kind === 'home' ? `${fmt(cw.homes)} similar homes` : 'similar buildings'}</h3>
+        <div className="gauge" role="img" aria-label={`Your bill is higher than about ${r.position}% of similar ${cw.kind === 'home' ? 'homes' : 'buildings'}.`}>
+          <div className="g-track"><i className="g-low" /><i className="g-mid" /><i className="g-high" /><i className="g-top" /></div>
+          <span className={'g-mark ' + r.verdict} style={{ left: `${Math.min(Math.max(r.position, 1), 99)}%` }}><b>You</b></span>
+        </div>
+        <div className="g-labels" aria-hidden="true"><span>Lower than most</span><span>Normal</span><span>Higher than most</span></div>
+        <div className="kpis">
+          <div className="kpi main"><span>Your use</span><b>{fmt(r.per_month)} <small>units a month</small></b><em className="mute">{fmt(r.per_day, 1)} a day</em></div>
+          <div className="kpi"><span>Typical (middle half)</span><b className="kpi-text">{fmt(tp.p25)} to {fmt(tp.p75)}</b><em className="mute">units a month</em></div>
+          <div className="kpi"><span>{r.rate != null ? 'You paid per unit' : 'Most similar ones'}</span><b className="kpi-text">{r.rate != null ? rupees(r.rate, 2) : `under ${fmt(tp.p90)}`}</b><em className="mute">{r.rate != null ? 'including charges and taxes' : 'units a month (9 in 10)'}</em></div>
+        </div>
+        <p className="mute small">{cw.kind === 'home'
+          ? <>Compared with real homes measured every day by Prayas (Energy Group)’s eMARC meters in Maharashtra and Uttar Pradesh, 2018–2020, for the same season. Homes elsewhere, or with more people, can use more.</>
+          : <>Compared with the typical use per m² of {r.category.toLowerCase()} buildings in the model’s training data (BDG2, North America and Europe).</>}</p>
+      </div>
+      {r.plan && <div className="card">
+        <h3>Your bill against your appliance list</h3>
+        <div className="plan-vs">
+          <div className="pv-row"><span>Your bill</span><div><i className="pv-bill" style={{ width: '100%' }} /></div><b>{fmt(r.units)}</b></div>
+          <div className="pv-row"><span>{r.plan.title || 'Appliance list'}</span><div><i className="pv-plan" style={{ width: `${Math.min(100, (r.plan.units / r.units) * 100)}%` }} /></div><b>{fmt(r.plan.units)}</b></div>
+        </div>
+        <p className="mute small">Units for the same {r.days} days. {r.plan.gap_units > 0 ? `${fmt(r.plan.gap_units)} units (${fmt(r.plan.gap_pct, 0)}%) are not explained by the list.` : `The list expects ${fmt(-r.plan.gap_units)} units more than the bill.`}</p>
+      </div>}
+      {r.reasons?.length > 0 && <div className="card reasons">
+        <h3>{r.verdict === 'high' || r.verdict === 'a_bit_high' || (r.plan && r.plan.gap_pct > 15) ? 'What might explain it' : 'Good to know'}</h3>
+        <ol>{r.reasons.map((x, i) => <li key={i}>{x}</li>)}</ol>
+        {!r.plan && <Link className="btn ghost sm" to="/app/appliances">Make an appliance list</Link>}
+      </div>}
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
     </div>
   )

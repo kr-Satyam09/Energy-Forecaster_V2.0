@@ -1,0 +1,117 @@
+{
+  "source": "Prayas (Energy Group), eMARC whole-home meters, Maharashtra and Uttar Pradesh, 2018-2020",
+  "source_url": "https://doi.org/10.7910/DVN/YJ5SP1",
+  "unit": "kWh per month (30.4 days)",
+  "season_of_month": {
+    "12": "winter",
+    "1": "winter",
+    "2": "winter",
+    "3": "summer",
+    "4": "summer",
+    "5": "summer",
+    "6": "summer",
+    "7": "monsoon",
+    "8": "monsoon",
+    "9": "monsoon",
+    "10": "monsoon",
+    "11": "winter"
+  },
+  "homes": 116,
+  "home_months": 1908,
+  "regions": [
+    "Aurangabad",
+    "Gonda",
+    "Kanpur rural",
+    "Pune",
+    "Pune city"
+  ],
+  "types": {
+    "ac": {
+      "label": "Homes with AC",
+      "seasons": {
+        "monsoon": {
+          "p10": 91.5,
+          "p25": 115.7,
+          "p50": 161.3,
+          "p75": 232.0,
+          "p90": 266.1,
+          "homes": 20
+        },
+        "summer": {
+          "p10": 119.6,
+          "p25": 169.1,
+          "p50": 207.7,
+          "p75": 285.3,
+          "p90": 389.0,
+          "homes": 20
+        },
+        "winter": {
+          "p10": 81.2,
+          "p25": 106.5,
+          "p50": 137.7,
+          "p75": 193.4,
+          "p90": 245.9,
+          "homes": 20
+        }
+      }
+    },
+    "basic": {
+      "label": "Homes without AC or geyser",
+      "seasons": {
+        "monsoon": {
+          "p10": 54.7,
+          "p25": 82.8,
+          "p50": 124.1,
+          "p75": 182.4,
+          "p90": 259.9,
+          "homes": 68
+        },
+        "summer": {
+          "p10": 63.3,
+          "p25": 100.7,
+          "p50": 145.7,
+          "p75": 223.5,
+          "p90": 292.8,
+          "homes": 68
+        },
+        "winter": {
+          "p10": 30.2,
+          "p25": 47.5,
+          "p50": 83.3,
+          "p75": 118.1,
+          "p90": 215.2,
+          "homes": 72
+        }
+      }
+    },
+    "water_heater": {
+      "label": "Homes with a geyser, no AC",
+      "seasons": {
+        "monsoon": {
+          "p10": 85.6,
+          "p25": 95.3,
+          "p50": 137.8,
+          "p75": 187.2,
+          "p90": 350.8,
+          "homes": 21
+        },
+        "summer": {
+          "p10": 93.1,
+          "p25": 112.5,
+          "p50": 154.5,
+          "p75": 214.9,
+          "p90": 364.7,
+          "homes": 22
+        },
+        "winter": {
+          "p10": 61.5,
+          "p25": 99.6,
+          "p50": 137.9,
+          "p75": 167.8,
+          "p90": 347.6,
+          "homes": 23
+        }
+      }
+    }
+  }
+}

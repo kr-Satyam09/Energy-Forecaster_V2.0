@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { Avatar, Icon, Skeleton, useTilt } from '../components/ui.jsx'
+import { Avatar, Icon, Skeleton } from '../components/ui.jsx'
 import Watt from '../components/Watt.jsx'
 import { HistoryRow } from './History.jsx'
+import { TourButton } from './Landing.jsx'
 
 function greeting() {
   const h = new Date().getHours()
@@ -27,6 +28,40 @@ const EXAMPLES = [
     run: () => api('/api/plan', { method: 'POST', body: { category: 'Education', floor_area_m2: 4000, location: JAIPUR } }) },
   { key: 'home', icon: 'plug', title: 'A 2BHK home’s appliances', text: 'ACs, fridge, geyser and more, with which star rating saves more.', to: '/app/appliances' },
 ]
+
+// The four tools, in plain words: what you get and what you need.
+const TASKS = [
+  { to: '/app/forecast', icon: 'bolt', tone: 'amber', title: 'See the next days’ electricity use', text: 'For a building already in use: units for each day, the busiest day, and the cost.', need: 'building type, size and city. A bill makes it much closer.' },
+  { to: '/app/bill', icon: 'bill', tone: 'amber', title: 'Check if my bill is normal', text: 'Compare your bill with real homes or buildings like yours.', need: 'the units and dates printed on the bill.' },
+  { to: '/app/plan', icon: 'plan', tone: 'cyan', title: 'Estimate a new building’s yearly use', text: 'For a building you’re planning: units for each month of a year.', need: 'building type, size and city.' },
+  { to: '/app/appliances', icon: 'plug', tone: 'cyan', title: 'Work it out from my appliances', text: 'Pick ACs, fans, a fridge and more. See which star rating saves more.', need: 'what will run, and for how long.' },
+]
+
+// "Not sure where to start?": two questions, then one suggestion.
+function Chooser() {
+  const [a, setA] = useState(null)
+  const [b, setB] = useState(null)
+  const pick = a === 'built' ? (b === 'bill' ? TASKS[1] : b === 'next' ? TASKS[0] : null) : a === 'planned' ? (b === 'yes' ? TASKS[3] : b === 'no' ? TASKS[2] : null) : null
+  return (
+    <details className="chooser card">
+      <summary><Icon name="help" size={20} /> Not sure which one? Answer two questions</summary>
+      <div className="ch-body">
+        <p className="ch-q">Is the building already in use?</p>
+        <div className="chips">
+          <button type="button" className="chip" aria-pressed={a === 'built'} onClick={() => { setA('built'); setB(null) }}>Yes, it’s in use</button>
+          <button type="button" className="chip" aria-pressed={a === 'planned'} onClick={() => { setA('planned'); setB(null) }}>No, I’m planning it</button>
+        </div>
+        {a === 'built' && <><p className="ch-q">What do you want to know?</p><div className="chips">
+          <button type="button" className="chip" aria-pressed={b === 'bill'} onClick={() => setB('bill')}>Whether my bill is normal</button>
+          <button type="button" className="chip" aria-pressed={b === 'next'} onClick={() => setB('next')}>How much it will use in the coming days</button></div></>}
+        {a === 'planned' && <><p className="ch-q">Do you know which appliances it will have?</p><div className="chips">
+          <button type="button" className="chip" aria-pressed={b === 'yes'} onClick={() => setB('yes')}>Yes, roughly</button>
+          <button type="button" className="chip" aria-pressed={b === 'no'} onClick={() => setB('no')}>Not yet</button></div></>}
+        {pick && <Link to={pick.to} className="ch-pick"><Icon name={pick.icon} size={20} /><span>Try <b>{pick.title.toLowerCase()}</b></span><Icon name="next" size={18} /></Link>}
+      </div>
+    </details>
+  )
+}
 
 function DemoExamples() {
   const nav = useNavigate()
@@ -55,40 +90,32 @@ export default function Home() {
   const [recent, setRecent] = useState(null)
   useEffect(() => { api('/api/forecasts?limit=4').then(setRecent).catch(() => setRecent({ total: 0, items: [] })) }, [])
   const name = user.display_name || user.email.split('@')[0]
-  const t1 = useTilt(), t2 = useTilt()
   return (
     <div className="page rise">
       <div className="hello">
         <span className="hello-av"><Avatar user={user} size={56} /></span>
         <div><p className="mute">{greeting()},</p><h1 className="page-title">{name}</h1></div>
+        <TourButton className="btn ghost sm hello-tour">How it works</TourButton>
       </div>
       {user.is_demo && <DemoExamples />}
       {recent?.ready_to_check > 0 && <Link className="notice check-nudge" to="/app/history?show=check">
         <Icon name="check" size={18} /><span><b>{recent.ready_to_check === 1 ? '1 forecast is' : `${recent.ready_to_check} forecasts are`} ready to check.</b> Enter what your meter read and see how close the forecast was.</span></Link>}
-      <div className="actions">
-        <Link to="/app/forecast" className="action a1" ref={t1}>
-          <span className="mode-ic amber"><Icon name="bolt" size={28} /></span>
-          <h2>Forecast my building</h2>
-          <p className="mute">The next 1 to 14 days, using live weather. Add a bill for your own building.</p>
-          <span className="btn primary">Start a forecast</span>
-          <svg className="action-art" viewBox="0 0 200 80" aria-hidden="true"><path d="M0 60 C30 60 40 20 70 22 S110 58 140 40 S180 18 200 24" stroke="#FFB547" strokeWidth="2.5" fill="none" className="draw" pathLength="1" /></svg>
-        </Link>
-        <Link to="/app/plan" className="action a2" ref={t2}>
-          <span className="mode-ic cyan"><Icon name="plan" size={28} /></span>
-          <h2>Plan a new building</h2>
-          <p className="mute">A yearly estimate, month by month, for a building that does not exist yet.</p>
-          <span className="btn ghost">Start a plan</span>
-          <svg className="action-art" viewBox="0 0 200 80" aria-hidden="true">{[20, 34, 46, 58, 52, 40, 28, 22, 30, 44, 56, 38].map((h, i) => <rect key={i} x={6 + i * 16} y={80 - h} width="10" height={h} rx="2" fill="#5CE1E6" opacity=".55" className="pop" style={{ animationDelay: `${i * 0.04}s` }} />)}</svg>
-        </Link>
-      </div>
+      <section className="tasks-wrap">
+        <div className="sec-head"><h2>What would you like to do?</h2><span className="mute small">Each takes about a minute</span></div>
+        <div className="tasks">{TASKS.map(t => (
+          <Link key={t.to} to={t.to} className={'task ' + t.tone}>
+            <span className={'mode-ic ' + t.tone}><Icon name={t.icon} size={24} /></span>
+            <span className="task-text"><b>{t.title}</b><span className="mute">{t.text}</span><small><Icon name="check" size={14} /> You’ll need: {t.need}</small></span>
+            <Icon name="next" size={20} />
+          </Link>))}</div>
+        <Chooser />
+      </section>
       <section className="recent">
         <div className="sec-head"><h2>Recent</h2>{recent?.total > 0 && <Link to="/app/history">See all {fmt(recent.total)}</Link>}</div>
         {recent === null ? <Skeleton rows={2} /> : recent.items.length === 0 ? (
           <div className="empty card"><Watt mood="idle" size={64} /><div><h3>No forecasts yet</h3><p className="mute">Your forecasts and plans will appear here, so you can come back to them any time.</p></div></div>
         ) : <div className="hist">{recent.items.map(it => <HistoryRow key={it.id} it={it} />)}</div>}
       </section>
-      <Link className="notice info tip appl-link" to="/app/appliances">
-        <Icon name="plug" size={18} /><span>Know which appliances you’ll use? Try the <b>appliance planner</b> for units and the bill, for any building, including homes.</span></Link>
       <div className="notice info tip"><Icon name="info" size={18} /><span>Tip: on most electricity bills, “units consumed” means kWh. One unit is one kWh.</span></div>
     </div>
   )

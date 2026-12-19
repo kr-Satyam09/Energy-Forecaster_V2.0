@@ -28,24 +28,27 @@ export default function Plan() {
 
   if (run.phase === 'computing') return <div className="page"><Computing inputs={inputs} bill={false} done={run.done}
     steps={[`Collecting a year of weather for ${f.place?.label.split(',')[0]}`, 'Applying the typical level for this type and size', 'Your yearly estimate is ready']} /></div>
-  if (run.phase === 'result') return <div className="page"><div className="page-head"><button className="btn ghost" onClick={() => run.setPhase('form')}><Icon name="back" /> Change inputs</button></div><PlanResult r={run.result} area={Number(f.area)} /></div>
+  if (run.phase === 'result') return <div className="page"><div className="page-head"><button className="btn ghost" onClick={() => run.setPhase('form')}><Icon name="back" /> Change inputs</button></div><PlanResult r={run.result} area={Number(f.area)} place={f.place?.label.split(',')[0]} /></div>
 
   return (
     <form className="page rise" onSubmit={submit} noValidate>
       <div className="page-head"><h1 className="page-title">Plan a new building</h1>
-        <p className="mute">Opening a shop, school, gym or office? Get a yearly estimate before it exists. With no bill yet, you get the typical range for buildings like it.</p></div>
+        <p className="mute">Opening a shop, school, gym or office? Answer two questions and see how many units (kWh) it would use each month of a year, before it exists.</p></div>
       <div className="card step-card">
         <h2>What will you build?</h2>
         {meta ? <CategoryPicker categories={meta.categories} value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
+        <h2 className="h2-gap">How big will it be?</h2>
         <div className="row2">
-          <AreaField id="parea" label="Planned floor area" value={f.area} onChange={v => set('area', v)} placeholder="For example 400" hint="Total indoor floor space." />
-          <label className="field"><span>Year it opens <span className="mute">(optional)</span></span><input id="pyear" type="number" min="1800" max={new Date().getFullYear() + 5} value={f.year} onChange={e => set('year', e.target.value)} /><small>The year construction finished. Newer buildings often use less energy. Leave it blank if you’re not sure. The model learned from buildings built 1900 to 2016, so later years are treated like 2016.</small></label>
+          <AreaField id="parea" label="Planned floor area" value={f.area} onChange={v => set('area', v)} placeholder="For example 400" hint="All floors added together." helper />
         </div>
-        <h2 style={{ marginTop: '1.5rem' }}>Where?</h2>
-        <p className="mute">We use last year’s temperature and humidity for this place, fetched automatically.</p>
+        <details className="more-details"><summary>More details (optional)</summary>
+          <label className="field narrow-field"><span>Year it opens</span><input id="pyear" type="number" min="1800" max={new Date().getFullYear() + 5} value={f.year} onChange={e => set('year', e.target.value)} /><small>Newer buildings often use a little less. Leave it blank if you’re not sure.</small></label>
+        </details>
+        <h2 className="h2-gap">Which city or town?</h2>
+        <p className="why"><Icon name="info" size={16} /><span>We use a whole year of real weather from there, fetched automatically. Hot months mean more fans and AC.</span></p>
         <PlaceSearch value={f.place} onChange={v => set('place', v)} />
         {(err || run.err) && <p className="err" role="alert">{err || run.err}</p>}
-        <div className="step-nav"><span /><button className="btn primary big"><Icon name="plan" /> Estimate the year</button></div>
+        <div className="step-nav"><span /><button className="btn primary big"><Icon name="plan" /> Show the yearly estimate</button></div>
       </div>
     </form>
   )

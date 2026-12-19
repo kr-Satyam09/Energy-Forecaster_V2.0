@@ -12,6 +12,7 @@ export default function Privacy() {
         <ul>
           <li><b>Your account:</b> email, display name, and either a scrambled (hashed) password or your Google account ID. If you sign in with Google, we also keep the link to your Google profile photo.</li>
           <li><b>Your forecasts and plans:</b> the building details you entered, the place you chose and the results, so you can see them in your history.</li>
+          <li><b>Bills you check:</b> the units, dates and (if you enter it) the amount, so the check appears in your history.</li>
           <li><b>What your meter read:</b> the daily units you enter under “Forecast vs actual”, so you can see how close a forecast was.</li>
           <li><b>Your feedback:</b> ratings and comments you choose to send.</li>
           <li><b>The demo:</b> a temporary account with no email or password. It and everything made in it are deleted when you leave the demo or after 24 hours.</li>

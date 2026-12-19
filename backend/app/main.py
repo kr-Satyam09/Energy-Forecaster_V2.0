@@ -5,6 +5,7 @@ Same-origin by design: in development Vite proxies /api to this server, and in
 production this server also serves the built website. So no CORS is enabled at all.
 """
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -19,7 +20,8 @@ from . import migrate
 from .db import make_engine, make_sessionmaker
 from .limiter import limiter
 from .predictor import Predictor
-from .routes import account, admin, appliances, auth, forecast
+from .routes import account, admin, appliances, auth, billcheck, forecast
+from .billcheck import Norms
 from .security import csrf_ok
 
 log = logging.getLogger("app")
@@ -51,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = make_engine(settings.database_url)
     app.state.SessionLocal = make_sessionmaker(app.state.engine)
     app.state.predictor = Predictor(settings.model_path, settings.model_sha256)
+    app.state.norms = Norms(os.path.join(os.path.dirname(settings.model_path), "household_norms.json"))
     app.state.limiter = limiter
     limiter.enabled = settings.rate_limit
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -99,7 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         return {"ok": True, "model_version": app.state.predictor.version}
 
-    for r in (auth.router, forecast.router, appliances.router, account.router, admin.router):
+    for r in (auth.router, forecast.router, appliances.router, billcheck.router, account.router, admin.router):
         app.include_router(r)
 
     # ---- one-service deploy: serve the built website (added in the frontend step) ----

@@ -27,6 +27,7 @@ data/
 models/*
 !models/nonresidential_model.joblib
 !models/hourly_profiles.json
+!models/household_norms.json
 *.pkl
 
 # --- Python ---

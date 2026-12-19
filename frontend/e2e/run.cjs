@@ -47,7 +47,12 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('demo: no sign-up, examples, forecast vs actual, nothing kept', async () => {
     const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' })
     const d = await dctx.newPage(); watch(d)
-    await d.goto(BASE + '/'); await d.click('.hero button:has-text("Try the demo")'); await d.waitForURL(/\/app$/)
+    await d.goto(BASE + '/'); await d.click('.hero button:has-text("Try the demo")')
+    await d.waitForSelector('.tour[role=dialog]'); await a11y(d, 'guided tour')                 // first visit: the one-minute guide
+    await d.screenshot({ path: path.join(SHOTS, '00-tour.png') })
+    for (let i = 0; i < 3; i++) await d.click('.tour button:has-text("Next")')
+    await d.screenshot({ path: path.join(SHOTS, '00-tour-last.png') })
+    await d.click('.tour button:has-text("Start the demo")'); await d.waitForURL(/\/app$/)
     await d.waitForSelector('.demo-banner'); await d.waitForSelector('.demo-card')
     assert.equal(await d.locator('.demo-card').count(), 4); await a11y(d, 'demo home')
     await d.screenshot({ path: path.join(SHOTS, '00-demo-home.png') })
@@ -88,13 +93,21 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.waitForURL(/\/app\/history$/)         // returns to the page you first asked for
     await p.click('.side nav a[href="/app"]'); await p.waitForSelector('.hello')
   })
-  await step('home page accessibility', async () => { await a11y(p, 'home') })
+  await step('home: four tasks and "not sure which one?"', async () => {
+    assert.equal(await p.locator('.task').count(), 4)
+    await p.click('.chooser summary'); await p.click('.chip:has-text("Yes, it’s in use")'); await p.click('.chip:has-text("Whether my bill is normal")')
+    assert.equal(await p.locator('.ch-pick').getAttribute('href'), '/app/bill')
+    await a11y(p, 'home'); await shot('01-home-tasks')
+  })
   await step('forecast with a bill, hourly curve and bill estimate', async () => {
     await p.click('.side a[href="/app/forecast"]')
     await p.click('.cat:has-text("Office")'); await p.fill('#area', '2500'); await p.click('text=Continue')
     await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Continue'); await p.click('text=Continue')
-    await p.click('text=Add my bill'); await p.fill('#kwh', '31000'); await p.click('text=Run forecast')
+    await p.click('.choice:has-text("I have last month’s bill")'); await p.fill('#kwh', '31000')
+    assert.match(await p.locator('.review').innerText(), /an office building of 2,500 m² in Dehradun, 7 days .* using your bill/)
+    await p.click('text=Show my forecast')
     await p.waitForSelector('.result', { timeout: 15000 })
+    assert.match(await p.locator('.story h2').innerText(), /^About [\d,]+ units over the next 7 days$/)
     assert.match(await p.locator('.badge').first().innerText(), /bill/i)
     await p.click('.day >> nth=1'); await p.waitForSelector('.hourly')
     await p.click('.bill-head'); await p.fill('.tariff input >> nth=0', '8')
@@ -105,7 +118,7 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('.side a[href="/app/plan"]'); await p.click('.cat:has-text("Education")')
     await p.click('.unit-switch button:has-text("ft²")'); await p.fill('#parea', '10764')
     assert.match(await p.locator('.field:has(#parea) small').innerText(), /1,000 m²/)
-    await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Estimate the year')
+    await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Show the yearly estimate')
     await p.waitForSelector('.result', { timeout: 15000 })
     assert.match(await p.locator('.res-head p').first().innerText(), /1,000 m²/)
     assert.equal(await p.locator('.combo .mb-bar').count(), 12)                 // units as bars
@@ -130,9 +143,19 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await a11y(p, 'appliance result'); await shot('04-appliances')
     await p.locator('.stars-card').scrollIntoViewIfNeeded(); await shot('05-star-savings')
   })
-  await step('history lists all three kinds', async () => {
+  await step('bill check: a home with AC, against the appliance list', async () => {
+    await p.click('.side a[href="/app/bill"]'); await p.waitForSelector('.choice2')
+    await p.click('.check:has-text("air conditioner")'); await p.fill('#units', '320'); await p.click('.chip:has-text("Last month")')
+    await p.selectOption('.field:has-text("My appliance list") select', { index: 1 })
+    await a11y(p, 'bill check form'); await shot('08-bill-form')
+    await p.click('button:has-text("Check my bill")'); await p.waitForSelector('.gauge')
+    assert.match(await p.locator('.story h2').innerText(), /Your bill (looks normal|is (a bit )?high|is lower)/)
+    assert.ok(await p.locator('.plan-vs .pv-row').count() === 2 && await p.locator('.reasons li').count() >= 1)
+    await a11y(p, 'bill check result'); await shot('09-bill-result')
+  })
+  await step('history lists all four kinds', async () => {
     await p.click('.side a[href="/app/history"]'); await p.waitForSelector('.hrow')
-    assert.equal(await p.locator('.hrow').count(), 3); await a11y(p, 'history')
+    assert.equal(await p.locator('.hrow').count(), 4); await a11y(p, 'history')
   })
   await step('profile avatar and settings', async () => {
     await p.click('.side nav a[href="/app/profile"]'); await p.click('.avpick >> nth=3'); await p.click('text=Save profile'); await p.waitForSelector('.toast')
@@ -157,10 +180,16 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('phone layout has no sideways scrolling', async () => {
     const m = await browser.newContext({ viewport: { width: 375, height: 812 }, storageState: await ctx.storageState() })
     const q = await m.newPage(); watch(q)
-    for (const route of ['/', '/app', '/app/forecast', '/app/appliances', '/app/settings']) {
+    for (const route of ['/', '/app', '/app/forecast', '/app/bill', '/app/appliances', '/app/history', '/app/settings']) {
       await q.goto(BASE + route); await q.waitForTimeout(500)
       assert.ok(await q.evaluate(() => document.documentElement.scrollWidth) <= 375, `page ${route} scrolls sideways on a phone`)
     }
+    await q.goto(BASE + '/app'); await q.waitForTimeout(600); await q.screenshot({ path: path.join(SHOTS, '10-phone-home.png') })
+    assert.equal(await q.locator('.tabbar a, .tabbar button').count(), 5)
+    await q.click('.tab-more'); await q.waitForSelector('.sheet'); await a11y(q, 'phone menu')
+    await q.screenshot({ path: path.join(SHOTS, '11-phone-more.png') })
+    await q.click('.sheet a[href="/app/plan"]'); await q.waitForURL(/\/app\/plan$/)
+    await q.waitForSelector('.sheet', { state: 'detached', timeout: 2000 })        // the menu closes after choosing
     await m.close()
   })
   await browser.close()

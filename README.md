@@ -33,6 +33,15 @@ data/           local only, never committed (raw + processed datasets)
   [`docs/appliance_sources.md`](docs/appliance_sources.md).
 - **Charts:** daily forecasts as a line with a likely-range band; month by month as bars for units
   with the ₹ bill (or temperature) as a line on a second axis; hour by hour as a smooth curve.
+- **Is my bill normal?** Enter the units and dates from an electricity bill. Homes are compared with
+  116 real Indian homes measured daily by Prayas (Energy Group)'s eMARC meters (Maharashtra and
+  Uttar Pradesh, 2018–2020), matched on AC and geyser ownership and season; other buildings with the
+  model's typical use per m². With an appliance list, it shows how much of the bill the appliances
+  explain and the likely reasons for the rest. Details: [`docs/bill_check.md`](docs/bill_check.md).
+- **Made for beginners:** the home page asks "What would you like to do?" in plain words, with a
+  two-question helper; every result opens with a plain-language summary and Watt reacting to it
+  (cheering, worried, or fanning himself before a heatwave); a one-minute guide before sign-up or the
+  demo; a floor-area helper (length × width × floors); a bottom bar with a "More" menu on phones.
 - **Try the demo:** one click from the home page, no email or password. Everything works, and the
   demo account with all its data is deleted at sign-out or after 24 hours.
 - **Forecast vs actual:** after the days pass, enter what the meter read and see how close the
@@ -80,6 +89,7 @@ The raw data is never committed: download it from the links below into `data/raw
 python ml/india/fetch_delhi_weather.py     # Delhi weather, 2013-2017 (needs internet)
 python ml/india/build_iblend_daily.py      # minute readings -> daily kWh per building
 python ml/india/evaluate_iblend.py         # writes reports/india_iblend_metrics.json
+python ml/india/build_household_norms.py   # eMARC -> models/household_norms.json (bill check)
 ```
 
 Data: Rashid, Singh & Singh (2019), *I-BLEND, a campus scale commercial and residential buildings

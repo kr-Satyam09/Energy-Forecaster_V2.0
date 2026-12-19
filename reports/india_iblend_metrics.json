@@ -4,16 +4,16 @@
   "forecast_days": 3587,
   "overall": {
     "flat": {
-      "wape": 0.17690888443004155,
-      "week_total_median_ape": 0.08832797763458596
+      "wape": 0.17690888443004157,
+      "week_total_median_ape": 0.08832797763458594
     },
     "typical": {
       "wape": 1.9083046587425716,
-      "week_total_median_ape": 1.6440369530172445,
+      "week_total_median_ape": 1.644036953017245,
       "inside_shown_range": 0.4583217173125174
     },
     "bill": {
-      "wape": 0.14765201400492511,
+      "wape": 0.1476520140049251,
       "week_total_median_ape": 0.07431900228082348,
       "inside_shown_range": 0.7345971563981043
     },
@@ -27,22 +27,22 @@
     "Academic": {
       "category": "Education",
       "flat": {
-        "wape": 0.20145160521254976,
-        "week_total_median_ape": 0.07003036131527574
+        "wape": 0.20145160521254973,
+        "week_total_median_ape": 0.07003036131527578
       },
       "typical": {
-        "wape": 1.578349166493602,
-        "week_total_median_ape": 1.5740415832186752,
+        "wape": 1.5783491664936018,
+        "week_total_median_ape": 1.574041583218675,
         "inside_shown_range": 0.7918918918918919
       },
       "bill": {
-        "wape": 0.15643122048627675,
-        "week_total_median_ape": 0.07339875637249717,
+        "wape": 0.15643122048627672,
+        "week_total_median_ape": 0.07339875637249732,
         "inside_shown_range": 0.6824324324324325
       },
       "readings": {
         "wape": 0.11678670808083132,
-        "week_total_median_ape": 0.07287460120861516,
+        "week_total_median_ape": 0.07287460120861511,
         "inside_shown_range": 0.7337837837837838
       }
     },
@@ -53,8 +53,8 @@
         "week_total_median_ape": 0.08038090341884474
       },
       "typical": {
-        "wape": 1.1449075519634568,
-        "week_total_median_ape": 1.1310176683952358,
+        "wape": 1.144907551963457,
+        "week_total_median_ape": 1.1310176683952355,
         "inside_shown_range": 0.23968565815324164
       },
       "bill": {
@@ -72,7 +72,7 @@
       "category": "Retail & food",
       "flat": {
         "wape": 0.13330585457456476,
-        "week_total_median_ape": 0.09431375023737285
+        "week_total_median_ape": 0.09431375023737293
       },
       "typical": {
         "wape": 3.920847784895705,
@@ -85,7 +85,7 @@
         "inside_shown_range": 0.9510703363914373
       },
       "readings": {
-        "wape": 0.10609700031309637,
+        "wape": 0.10609700031309635,
         "week_total_median_ape": 0.06764527890891722,
         "inside_shown_range": 0.9480122324159022
       }
@@ -94,20 +94,20 @@
       "category": "Office",
       "flat": {
         "wape": 0.12355478465547974,
-        "week_total_median_ape": 0.07384832834270331
+        "week_total_median_ape": 0.07384832834270348
       },
       "typical": {
-        "wape": 0.29339566928736033,
-        "week_total_median_ape": 0.24394293249746085,
+        "wape": 0.2933956692873604,
+        "week_total_median_ape": 0.2439429324974608,
         "inside_shown_range": 0.9953775038520801
       },
       "bill": {
-        "wape": 0.09938811834411315,
-        "week_total_median_ape": 0.04660316192641274,
+        "wape": 0.09938811834411318,
+        "week_total_median_ape": 0.046603161926412555,
         "inside_shown_range": 0.8305084745762712
       },
       "readings": {
-        "wape": 0.09375398301785332,
+        "wape": 0.09375398301785333,
         "week_total_median_ape": 0.04824606385186418,
         "inside_shown_range": 0.7904468412942989
       }
@@ -116,21 +116,21 @@
       "category": "Lodging & dormitory",
       "flat": {
         "wape": 0.14207855815916143,
-        "week_total_median_ape": 0.06015122668753036
+        "week_total_median_ape": 0.06015122668753065
       },
       "typical": {
-        "wape": 1.437444836905233,
-        "week_total_median_ape": 1.415537710854506,
+        "wape": 1.4374448369052333,
+        "week_total_median_ape": 1.4155377108545055,
         "inside_shown_range": 0.021479713603818614
       },
       "bill": {
         "wape": 0.11656799524340691,
-        "week_total_median_ape": 0.05564802670856507,
+        "week_total_median_ape": 0.05564802670856498,
         "inside_shown_range": 0.8257756563245824
       },
       "readings": {
         "wape": 0.11182283536445453,
-        "week_total_median_ape": 0.04810106255657224,
+        "week_total_median_ape": 0.04810106255657203,
         "inside_shown_range": 0.8090692124105012
       }
     },
@@ -138,7 +138,7 @@
       "category": "Education",
       "flat": {
         "wape": 0.27280692998028067,
-        "week_total_median_ape": 0.12086527977998442
+        "week_total_median_ape": 0.12086527977998454
       },
       "typical": {
         "wape": 11.358328161133738,
@@ -146,25 +146,25 @@
         "inside_shown_range": 0.0
       },
       "bill": {
-        "wape": 0.252567614822001,
-        "week_total_median_ape": 0.1222497513317757,
+        "wape": 0.25256761482200096,
+        "week_total_median_ape": 0.12224975133177593,
         "inside_shown_range": 0.5043478260869565
       },
       "readings": {
-        "wape": 0.21098837472337284,
-        "week_total_median_ape": 0.09168172125910704,
+        "wape": 0.2109883747233729,
+        "week_total_median_ape": 0.09168172125910698,
         "inside_shown_range": 0.5130434782608696
       }
     },
     "Library": {
       "category": "Education",
       "flat": {
-        "wape": 0.32047985784466104,
-        "week_total_median_ape": 0.14775000219769852
+        "wape": 0.320479857844661,
+        "week_total_median_ape": 0.14775000219769857
       },
       "typical": {
         "wape": 2.385965894498745,
-        "week_total_median_ape": 2.6741045362798475,
+        "week_total_median_ape": 2.674104536279847,
         "inside_shown_range": 0.4031936127744511
       },
       "bill": {
@@ -173,8 +173,8 @@
         "inside_shown_range": 0.4431137724550898
       },
       "readings": {
-        "wape": 0.2304424616761107,
-        "week_total_median_ape": 0.10717503533298026,
+        "wape": 0.23044246167611068,
+        "week_total_median_ape": 0.1071750353329802,
         "inside_shown_range": 0.46506986027944114
       }
     }
@@ -248,7 +248,7 @@
     ],
     "flat": {
       "wape": 0.17662551855799186,
-      "week_total_median_ape": 0.08496495442293261
+      "week_total_median_ape": 0.08496495442293281
     },
     "typical": {
       "wape": 1.8803811058142432,
@@ -261,7 +261,7 @@
       "inside_shown_range": 0.7422235023041475
     },
     "readings": {
-      "wape": 0.12555527308109551,
+      "wape": 0.12555527308109554,
       "week_total_median_ape": 0.06751436575481534,
       "inside_shown_range": 0.7459677419354839
     }

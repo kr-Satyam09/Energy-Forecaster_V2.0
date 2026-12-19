@@ -19,13 +19,16 @@ const Settings = lazy(() => import('./pages/Settings.jsx'))
 const Privacy = lazy(() => import('./pages/Privacy.jsx'))
 const Admin = lazy(() => import('./pages/Admin.jsx'))
 const Appliances = lazy(() => import('./pages/Appliances.jsx'))
+const BillCheck = lazy(() => import('./pages/BillCheck.jsx'))
 
+// Plain words for every menu item. "tab": shown in the phone's bottom bar (the rest go under More).
 const NAV = [
-  { to: '/app', end: true, icon: 'home', label: 'Home' },
-  { to: '/app/forecast', icon: 'bolt', label: 'Forecast' },
+  { to: '/app', end: true, icon: 'home', label: 'Home', tab: 'Home' },
+  { to: '/app/forecast', icon: 'bolt', label: 'Forecast next days', tab: 'Forecast' },
+  { to: '/app/bill', icon: 'bill', label: 'Check my bill', tab: 'My bill' },
   { to: '/app/plan', icon: 'plan', label: 'Plan a building' },
   { to: '/app/appliances', icon: 'plug', label: 'Appliances' },
-  { to: '/app/history', icon: 'clock', label: 'History' },
+  { to: '/app/history', icon: 'clock', label: 'History', tab: 'History' },
   { to: '/app/profile', icon: 'user', label: 'Profile', side: true },
 ]
 
@@ -62,6 +65,35 @@ function DemoBanner({ onLeave }) {
         <button type="button" className="btn ghost sm" onClick={onLeave}>Leave the demo</button></span>
     </div>
   )
+}
+
+// Phones: four main places and a "More" sheet for the rest.
+function TabBar({ user, onSignOut }) {
+  const [open, setOpen] = useState(false)
+  const loc = useLocation()
+  useEffect(() => setOpen(false), [loc.pathname])
+  useEffect(() => {
+    if (!open) return
+    const esc = e => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [open])
+  const more = NAV.filter(n => !n.tab)
+  const inMore = more.some(n => loc.pathname.startsWith(n.to)) || ['/app/settings', '/app/admin'].some(p => loc.pathname.startsWith(p))
+  return <>
+    {open && <div className="sheet-bg" onClick={() => setOpen(false)} />}
+    {open && <div className="sheet" role="dialog" aria-modal="true" aria-label="More">
+      <div className="sheet-grip" aria-hidden="true" />
+      {more.map(n => <NavLink key={n.to} to={n.to} className="sheet-link" onClick={() => setOpen(false)}><Icon name={n.icon} /><span>{n.label}</span></NavLink>)}
+      <NavLink to="/app/settings" className="sheet-link" onClick={() => setOpen(false)}><Icon name="gear" /><span>Settings</span></NavLink>
+      {user.role === 'admin' && <NavLink to="/app/admin" className="sheet-link" onClick={() => setOpen(false)}><Icon name="shield" /><span>Admin</span></NavLink>}
+      <div className="sheet-row"><ThemeButton label /><button className="sheet-link as-btn" onClick={onSignOut}><Icon name="out" /><span>Sign out</span></button></div>
+    </div>}
+    <nav className="tabbar" aria-label="Main">
+      {NAV.filter(n => n.tab).map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.tab}</span></NavLink>)}
+      <button type="button" className={'tab-more' + (inMore || open ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name={open ? 'close' : 'more'} size={22} /><span>More</span></button>
+    </nav>
+  </>
 }
 
 function AppShell() {
@@ -103,9 +135,7 @@ function AppShell() {
         {user.is_demo && <DemoBanner onLeave={logout} />}
         <Suspense fallback={<Splash />}><div className="route-fade" key={loc.pathname}><Outlet /></div></Suspense>
       </main>
-      <nav className="tabbar" aria-label="Main">
-        {NAV.filter(n => !n.side).map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.label === 'Plan a building' ? 'Plan' : n.label}</span></NavLink>)}
-      </nav>
+      <TabBar user={user} onSignOut={logout} />
     </div>
   )
 }
@@ -123,6 +153,7 @@ export default function App() {
         <Route path="forecast" element={<Fresh page={NewForecast} />} />
         <Route path="plan" element={<Fresh page={Plan} />} />
         <Route path="appliances" element={<Fresh page={Appliances} />} />
+        <Route path="bill" element={<Fresh page={BillCheck} />} />
         <Route path="history" element={<History />} />
         <Route path="history/:id" element={<ForecastView />} />
         <Route path="profile" element={<Profile />} />
