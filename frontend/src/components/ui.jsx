@@ -1,3 +1,4 @@
+import Watt from './Watt.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { getPrefs, motionOK, resolvedTheme, setPrefs } from '../prefs.js'
@@ -305,7 +306,12 @@ export function AreaField({ id, label, value, onChange, hint, placeholder, helpe
     setUnit(u); setPrefs({ ...getPrefs(), unit: u })
     if (value) setDisp(u === 'ft2' ? String(Math.round(Number(value) * FT2)) : String(Math.round(Number(value))))
   }
-  const other = value ? (unit === 'ft2' ? `About ${fmt(Number(value))} m².` : `About ${fmt(Number(value) * FT2)} square feet.`) : hint
+  const tt = useT()
+  const m2 = Number(value)
+  const other = !value ? hint
+    : m2 < 10 ? tt('That’s smaller than one room. Check the number, and whether it’s in m² or ft².')
+      : tt.lang === 'hi' ? (unit === 'ft2' ? `लगभग ${fmt(m2)} m²।` : `लगभग ${fmt(m2 * FT2)} वर्ग फ़ुट।`)
+        : unit === 'ft2' ? `About ${fmt(m2)} m².` : `About ${fmt(m2 * FT2)} square feet.`
   return (
     <div className="area-wrap">
       <label className="field" htmlFor={id}>
@@ -315,7 +321,7 @@ export function AreaField({ id, label, value, onChange, hint, placeholder, helpe
             <button type="button" aria-pressed={unit === 'ft2'} onClick={() => switchTo('ft2')}>ft²</button>
           </span></span>
         <input id={id} type="number" min="1" inputMode="decimal" value={disp} onChange={e => change(e.target.value)} placeholder={placeholder} />
-        <small>{other}</small>
+        <small className={value && m2 < 10 ? 'warn-text' : ''}>{other}</small>
       </label>
       {helper && <AreaHelper unit={unit} onUse={m2 => onChange(String(Math.round(m2)))} />}
     </div>
@@ -361,6 +367,29 @@ export function StepSlide({ step, children }) {
   const dir = step >= prev.current ? 'fwd' : 'back'
   useEffect(() => { prev.current = step }, [step])
   return <div key={step} className={'step-in ' + dir}>{children}</div>
+}
+
+/* The side panel next to a form on wide screens: your answers so far, a tip from Watt, and
+   what you will get. On phones and narrow windows it is hidden (the form already says it all). */
+export function FormAside({ rows, tip, gets, onEdit }) {
+  const t = useT()
+  return (
+    <aside className="faside" aria-label={t('Your answers so far')}>
+      <div className="faside-card">
+        <h2 className="faside-h">{t('Your answers so far')}</h2>
+        <dl className="faside-rows">
+          {rows.map((r, i) => (
+            <div key={r.label} className={r.value ? 'set' : ''}>
+              <dt>{t(r.label)}</dt>
+              <dd>{r.value || <span className="mute">{t('Not yet')}</span>}
+                {r.value && onEdit && r.step != null && <button type="button" className="faside-edit" onClick={() => onEdit(r.step)}>{t('Change')}</button>}</dd>
+            </div>))}
+        </dl>
+      </div>
+      {tip && <div className="faside-tip" key={tip}><Watt mood="look" size={44} /><p>{t(tip)}</p></div>}
+      {gets && <div className="faside-gets"><h3>{t('You’ll get')}</h3><ul className="checks">{gets.map(g => <li key={g}><Icon name="check" size={16} /> {t(g)}</li>)}</ul></div>}
+    </aside>
+  )
 }
 
 export function Skeleton({ rows = 3, height = '4.2rem' }) {

@@ -1,11 +1,12 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import Tour, { tourSeen } from '../components/Tour.jsx'
 import { useT } from '../i18n.js'
-import ParticleField from '../components/ParticleField.jsx'
 import FlowMap from '../components/FlowMap.jsx'
-import Teaser from '../components/Teaser.jsx'
+import Meter from '../components/Meter.jsx'
+import ParticleField from '../components/ParticleField.jsx'
+import Watt from '../components/Watt.jsx'
 import { Icon, Logo, LangButton, ThemeButton } from '../components/ui.jsx'
 
 // Example office in the demo map. Ranges are the trained model's real Office figures.
@@ -66,58 +67,216 @@ export function PublicNav() {
 }
 
 export function Footer() {
+  const t = useT()
   return (
     <footer className="pfoot">
-      <div>
-        <p><b>Energy Forecaster v2</b></p>
-        <p className="mute">Free and non-commercial. A student portfolio project: no payments, ever.</p>
+      <div className="pfoot-brand">
+        <Link to="/" className="side-logo"><Logo /><span>Energy Forecaster</span></Link>
+        <p className="mute">{t('Free and non-commercial. A student portfolio project: no ads, no payments, ever.')}</p>
       </div>
-      <div className="mute">
-        <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0).</p>
-        <p>Building data: Building Data Genome 2 (Miller et al., 2020). <Link to="/privacy">Privacy</Link></p>
+      <div>
+        <h3>{t('Data we stand on')}</h3>
+        <p className="mute">Weather: <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0)</p>
+        <p className="mute">Buildings: Building Data Genome 2 (Miller et al., 2020)</p>
+        <p className="mute">Indian tests: I-BLEND, IIIT-Delhi; eMARC home bills</p>
+      </div>
+      <div>
+        <h3>{t('More')}</h3>
+        <p><Link to="/privacy">{t('Privacy')}</Link></p>
+        <p><a href="https://github.com/kr-Satyam09/Energy-Forecaster_V2.0">{t('Source code on GitHub')}</a></p>
       </div>
     </footer>
   )
 }
 
+/* Who it is for: one tab per kind of person, each with what they actually get. */
+const AUDIENCE = [
+  { id: 'campus', icon: 'building', tab: 'School or college',
+    lead: 'Exam weeks, hostels, hot afternoons. See which days will be heavy before they arrive.',
+    gets: ['Units for each of the next 14 days, per building', 'The busiest day and the busiest hour', 'The likely bill in ₹ at your rate'],
+    ex: { kind: 'bars', labels: 'MTWTFSS'.split(''), a: [980, 1010, 1040, 1100, 1020, 610, 540], peak: 3,
+      cap: 'Example: a college block over one week. Thursday is the busiest day; the weekend is quiet.' } },
+  { id: 'shop', icon: 'bolt', tab: 'Shop or office',
+    lead: 'Know next week’s units and the cost, and check the forecast against your meter afterwards.',
+    gets: ['A forecast for your own building once you add a bill', 'Forecast vs actual, day by day', 'A printable report for the owner or the accounts'],
+    ex: { kind: 'pair', labels: 'MTWTFSS'.split(''), a: [320, 335, 310, 340, 360, 390, 280], b: [305, 342, 322, 331, 371, 402, 268],
+      cap: 'Example: a shop’s forecast (bars) against what the meter read (dots) after the week passed.' } },
+  { id: 'plan', icon: 'plan', tab: 'Planning a building',
+    lead: 'Opening a school, clinic or shop? See a year of electricity, month by month, before you sign the lease.',
+    gets: ['Units for every month, from last year’s weather', 'A high month and a normal month, so you can budget', 'Appliances by size and BEE star rating, with running cost'],
+    ex: { kind: 'bars', labels: 'JFMAMJJASOND'.split(''), a: [14, 14, 17, 22, 27, 28, 24, 23, 22, 19, 15, 14], peak: 5,
+      cap: 'Example: a year for a new building in a hot city. Summer months run about twice the winter ones.' } },
+  { id: 'home', icon: 'home', tab: 'My home',
+    lead: 'Is my bill normal? Compare it with real Indian homes like yours, for the same season.',
+    gets: ['Low, normal or high, compared with 116 real homes', 'Where the units probably went', 'What an AC, geyser or fridge adds to the bill'],
+    ex: { kind: 'scale', at: 0.58, cap: 'Example: a home with an AC, in summer. Its bill sits in the normal band for homes like it.' } },
+]
+
+/* A small picture of what each kind of person will see. Figures are examples and say so. */
+function Preview({ ex }) {
+  const t = useT()
+  if (ex.kind === 'scale') return (
+    <figure className="pv">
+      <div className="pv-scale" aria-hidden="true">
+        <span className="z lo">{t('Low')}</span><span className="z ok">{t('Normal')}</span><span className="z hi1">{t('A bit high')}</span><span className="z hi2">{t('High')}</span>
+        <i style={{ left: `${ex.at * 100}%` }} />
+      </div>
+      <figcaption className="mute small">{t(ex.cap)}</figcaption>
+    </figure>)
+  const max = Math.max(...ex.a, ...(ex.b || [])) * 1.1
+  return (
+    <figure className="pv">
+      <div className={'pv-bars' + (ex.kind === 'pair' ? ' pair' : '')} aria-hidden="true" style={{ gridTemplateColumns: `repeat(${ex.a.length},minmax(0,1fr))` }}>
+        {ex.a.map((v, i) => (
+          <span key={i} className="pv-col">
+            <span className="pv-track">
+              <span className={'pv-bar' + (i === ex.peak ? ' peak' : '')} style={{ height: `${v / max * 100}%`, animationDelay: `${i * 35}ms` }} />
+              {ex.b && <span className="pv-dot" style={{ bottom: `${ex.b[i] / max * 100}%` }} />}
+            </span>
+            <small>{ex.labels[i]}</small>
+          </span>))}
+      </div>
+      <figcaption className="mute small">{t(ex.cap)}</figcaption>
+    </figure>)
+}
+
+function Audience() {
+  const t = useT()
+  const [on, setOn] = useState('campus')
+  const a = AUDIENCE.find(x => x.id === on)
+  return (
+    <section className="band who" aria-labelledby="who-h">
+      <h2 id="who-h">{t('Who it’s for')}</h2>
+      <div className="who-tabs" role="tablist" aria-label={t('Who it’s for')}>
+        {AUDIENCE.map(x => (
+          <button key={x.id} id={`tab-${x.id}`} type="button" role="tab" aria-selected={on === x.id} aria-controls="who-panel"
+            tabIndex={on === x.id ? 0 : -1} className="who-tab" onClick={() => setOn(x.id)}
+            onKeyDown={e => {
+              const i = AUDIENCE.findIndex(y => y.id === on)
+              const j = e.key === 'ArrowRight' ? (i + 1) % AUDIENCE.length : e.key === 'ArrowLeft' ? (i + AUDIENCE.length - 1) % AUDIENCE.length : -1
+              if (j >= 0) { setOn(AUDIENCE[j].id); document.getElementById(`tab-${AUDIENCE[j].id}`)?.focus() }
+            }}>
+            <Icon name={x.icon} /> {t(x.tab)}
+          </button>))}
+      </div>
+      <div className="who-panel" id="who-panel" role="tabpanel" aria-labelledby={`tab-${a.id}`} key={a.id}>
+        <div className="who-text">
+          <p className="who-lead">{t(a.lead)}</p>
+          <ul className="checks">{a.gets.map(g => <li key={g}><Icon name="check" /> {t(g)}</li>)}</ul>
+        </div>
+        <Preview ex={a.ex} />
+      </div>
+    </section>
+  )
+}
+
+/* How close is it: measured on buildings the model never saw. Lower is better. */
+const ACC = [
+  { set: 'Tested on 1,489 buildings worldwide (BDG2)', rows: [['Nothing but type and size', 58.3], ['With last month’s bill', 12.9], ['With 2 to 4 weeks of meter readings', 11.1]] },
+  { set: 'Tested on 7 IIIT-Delhi campus buildings', rows: [['With last month’s bill', 14.8], ['With 2 to 4 weeks of meter readings', 12.6]] },
+]
+function useInView() {          // true once the element has scrolled into view (for the bars to fill)
+  const ref = React.useRef(null)
+  const [seen, setSeen] = useState(false)
+  React.useEffect(() => {
+    const el = ref.current
+    if (!el || !('IntersectionObserver' in window)) { setSeen(true); return }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect() } }, { threshold: 0.3 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return [ref, seen]
+}
+
+function Accuracy() {
+  const t = useT()
+  const [ref, seen] = useInView()
+  return (
+    <section ref={ref} className={'band acc' + (seen ? ' in' : '')} aria-labelledby="acc-h">
+      <div className="acc-copy">
+        <h2 id="acc-h">{t('How close is it?')}</h2>
+        <p className="mute">{t('Daily error: how far off a typical day is, on buildings the model never saw while learning. Lower is better. A week’s total is usually much closer than a single day.')}</p>
+        <p className="mute">{t('Without your own numbers, the model only knows what buildings like yours usually use, and similar buildings differ a lot. That is why every forecast shows a range, and why your bill matters most.')}</p>
+      </div>
+      <div className="acc-sets">
+        {ACC.map(g => (
+          <div key={g.set} className="acc-set">
+            <h3>{t(g.set)}</h3>
+            {g.rows.map(([k, v]) => (
+              <div key={k} className="acc-row">
+                <span>{t(k)}</span>
+                <span className="acc-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, v / 60 * 100)}%` }} className={v > 30 ? 'wide' : ''} /></span>
+                <b>{v.toLocaleString('en-IN')}%</b>
+              </div>))}
+          </div>))}
+      </div>
+    </section>
+  )
+}
+
+const FAQ = [
+  ['Is it really free?', 'Yes. It is a non-commercial student project. There are no ads and no payments, and there never will be.'],
+  ['I don’t know my floor area.', 'Tap “Don’t know the floor area? Work it out” and enter the length, width and number of floors. A rough figure is fine: your bill corrects the level anyway.'],
+  ['Does it work for homes?', 'The bill check compares your home with real Indian homes, and the appliance planner works out units from what you run. The daily forecast is made for schools, offices, shops and other buildings.'],
+  ['Why does it show a range?', 'Nobody can know the future exactly. The range is where the real number should land about 8 times out of 10. Adding your bill makes it much narrower.'],
+  ['What do you keep about me?', 'Your email, your forecasts and their inputs, so you can see your history. Places are rounded to about 100 m. Your electricity rates stay in your browser. You can download or delete everything from Settings.'],
+  ['Where does the weather come from?', 'Open-Meteo, a free weather service. We look up the forecast for your city automatically, so you never type a temperature.'],
+]
+function Faq() {
+  const t = useT()
+  return (
+    <section className="band faq" aria-labelledby="faq-h">
+      <h2 id="faq-h">{t('Questions people ask')}</h2>
+      <div className="faq-list">
+        {FAQ.map(([q, a]) => <details key={q}><summary>{t(q)}</summary><p className="mute">{t(a)}</p></details>)}
+      </div>
+    </section>
+  )
+}
+
+const STEPS = [
+  ['Tell us about the building', 'What kind it is, roughly how big, and the city.'],
+  ['We read the weather', 'The forecast for each day in that city, fetched for you.'],
+  ['The model forecasts each day', 'What a building like yours uses, moved up or down by the weather and the day of the week.'],
+  ['Add your bill to sharpen it', 'Last month’s units tell the model how your building actually runs.'],
+]
+
 export default function Landing() {
   const t = useT()
   const [bill, setBill] = useState(false)
+  const [sig, setSig] = useState({ level: 0.6, warm: 0, pulse: 0 })
+  const onSignal = useCallback(s => setSig(p => ({ ...s, pulse: p.pulse + 1 })), [])
   return (
     <div className="landing">
-      <section className="hero">
-        <ParticleField className="hero-field" />
+      <section className="hero2">
+        <ParticleField className="hero-field" level={sig.level} warm={sig.warm} pulse={sig.pulse} />
         <div className="hero-glow" aria-hidden="true" />
         <PublicNav />
-        <div className="hero-copy rise">
-          <h1>{t('Know your building’s electricity before the bill arrives')}</h1>
-          <p className="lede">{t('Daily forecasts for schools, offices, shops and other buildings, using live weather for your city. Planning a new building? Get a yearly estimate too.')}</p>
-          <div className="cta">
-            <Link to="/register" className="btn primary big">{t('Create a free account')}</Link>
-            <DemoButton />
+        <div className="hero2-grid">
+          <div className="hero2-copy rise">
+            <h1>{t('How many units will your building use next week?')}</h1>
+            <p className="lede">{t('Pick a city and a kind of building. We read that city’s weather forecast and show the units for each day. Add your own bill, and it becomes a forecast for your building.')}</p>
+            <div className="cta">
+              <Link to="/register" className="btn primary big">{t('Create a free account')}</Link>
+              <DemoButton />
+            </div>
+            <p className="free">{t('Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.')}</p>
+            <TourButton className="btn quiet tour-link" />
           </div>
-          <p className="free">{t('Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.')}</p>
-          <TourButton className="btn quiet tour-link" />
+          <Meter onSignal={onSignal} />
         </div>
-        <div className="floaters" aria-hidden="true">
-          <div className="floater f1"><span className="dot amber" />Office, Dehradun<b>1,040 kWh tomorrow</b></div>
-          <div className="floater f2"><span className="dot cyan" />With your bill<b>error about 13%</b></div>
-          <div className="floater f3"><span className="dot amber" />New school, Pune<b>about 260 MWh a year</b></div>
-        </div>
-        <p className="sample-note">Figures above are examples.</p>
       </section>
 
-      <Teaser />
+      <Audience />
 
-      <section className="band how" id="how">
+      <section className="band how" id="how" aria-labelledby="how-h">
         <div className="how-copy">
-          <h2>Watch a forecast being made</h2>
-          <p className="mute">Your building type, size, the city’s weather and the day of the week flow into two parts: how much a building like yours uses, and how each day moves around that. Connect a recent bill and the range narrows to your building.</p>
-          <div className="switch" role="group" aria-label="Bill">
-            <button aria-pressed={!bill} onClick={() => setBill(false)}>Without a bill</button>
-            <button aria-pressed={bill} onClick={() => setBill(true)}>With a bill</button>
+          <h2 id="how-h">{t('How it works')}</h2>
+          <ol className="steps4">{STEPS.map(([h, p]) => <li key={h}><b>{t(h)}</b><span className="mute">{t(p)}</span></li>)}</ol>
+          <div className="switch" role="group" aria-label={t('Bill')}>
+            <button aria-pressed={!bill} onClick={() => setBill(false)}>{t('Without a bill')}</button>
+            <button aria-pressed={bill} onClick={() => setBill(true)}>{t('With a bill')}</button>
           </div>
-          <p className="how-err">Typical daily error <b>{bill ? 'about 13%' : 'about 58%'}</b>, measured on buildings the model never saw.{bill ? ' The total for a week is usually within about 5%.' : ''}</p>
         </div>
         <div className="how-map card">
           <FlowMap inputs={DEMO_INPUTS} bill={bill}
@@ -125,50 +284,17 @@ export default function Landing() {
             outSub={bill ? 'Week: 5,500 to 7,900 kWh' : 'Week: 2,300 to 12,200 kWh'}
             chart={{ values: WEEK.map(v => v * (bill ? 1 : 0.8)), lo: bill ? 0.82 : 0.44, hi: bill ? 1.19 : 2.28, labels: 'MTWTFSS'.split('') }}
             label="Inputs flow into a level and a weather pattern, which combine into a daily forecast" />
-          <p className="mute small">Example: a 2,500 m² office in Dehradun.</p>
+          <p className="mute small">{t('Example: a 2,500 m² office in Dehradun.')}</p>
         </div>
       </section>
 
-      <section className="band modes">
-        <h2>Two ways to use it</h2>
-        <div className="mode-grid">
-          <div className="mode card">
-            <span className="mode-ic amber"><Icon name="bolt" size={26} /></span>
-            <h3>Forecast my building</h3>
-            <p className="mute">For a building that already runs. See each of the next 1 to 14 days, with a likely range and the temperature. Add last month’s bill (the “units” on an Indian bill are kWh), or a few weeks of daily meter readings, for a forecast of your own building.</p>
-          </div>
-          <div className="mode card">
-            <span className="mode-ic cyan"><Icon name="plan" size={26} /></span>
-            <h3>Plan a new building</h3>
-            <p className="mute">Opening a shop, school or gym? Get a yearly estimate month by month, based on last year’s weather in your city. It shows the full typical range, so you can plan for a high month as well as an average one.</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="band figures">
-        <div><b>1,489</b><span>real buildings used to train and test the model</span></div>
-        <div><b>13%</b><span>typical daily error with last month’s bill</span></div>
-        <div><b>5%</b><span>typical error on a week’s total, with a bill or daily readings</span></div>
-        <div><b>9</b><span>building types, from schools to warehouses</span></div>
-      </section>
-
-      <section className="band cover">
-        <div>
-          <h2>What it covers, honestly</h2>
-          <p className="mute">Every forecast says how sure it is. When your building is outside what the model has seen, you get a clear warning, not a confident wrong number.</p>
-        </div>
-        <ul className="checks">
-          <li><Icon name="check" /> Schools, colleges, offices, libraries, dormitories, gyms, clinics, shops, warehouses</li>
-          <li><Icon name="check" /> Live weather for any city, up to 14 days ahead</li>
-          <li><Icon name="check" /> Homes and malls: the appliance planner estimates units and the bill from what you will install</li>
-          <li><Icon name="check" /> Tested on seven IIIT-Delhi campus buildings: about 15% daily error with a bill, 13% with daily readings</li>
-          <li><Icon name="alert" /> Very hot days beyond the training data are flagged. Indian holidays and term dates are not modelled yet</li>
-        </ul>
-      </section>
+      <Accuracy />
+      <Faq />
 
       <section className="band final">
-        <h2>Ready to try it on your building?</h2>
-        <div className="cta center"><Link to="/register" className="btn primary big">Create a free account</Link><DemoButton /></div>
+        <Watt mood="cheer" size={84} />
+        <h2>{t('Ready to try it on your building?')}</h2>
+        <div className="cta center"><Link to="/register" className="btn primary big">{t('Create a free account')}</Link><DemoButton /></div>
       </section>
       <Footer />
     </div>

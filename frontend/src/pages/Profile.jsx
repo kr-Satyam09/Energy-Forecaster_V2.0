@@ -24,15 +24,16 @@ export default function Profile() {
   return (
     <form className="page rise" onSubmit={save}>
       <div className="page-head"><h1 className="page-title">Profile</h1></div>
+      <div className="profile-grid">
       <div className="card profile-top">
         <span className="avatar-hero" ref={tilt}><span className="avatar-ring" aria-hidden="true" /><Avatar user={preview} size={96} />{saved > 0 && <span key={saved} className="spark-anchor center"><Sparkle /></span>}</span>
         <div><h2>{name || user.email.split('@')[0]}</h2><p className="mute">{user.is_demo ? 'Demo account' : user.email}</p>
           <p className="mute small">{user.is_demo ? 'No email or password. Deleted when you sign out or after 24 hours.' : `Signed in with ${[user.has_google && 'Google', user.has_password && 'email and password'].filter(Boolean).join(' and ')}`}</p></div>
       </div>
-      <div className="card">
+      <div className="card pg-name">
         <label className="field"><span>Display name</span><input id="dname" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
       </div>
-      <div className="card">
+      <div className="card pg-pic">
         <h3>Profile picture</h3>
         {googleUrlKnown ? (
           <div className="switch" role="group" aria-label="Picture source" style={{ margin: '.8rem 0' }}>
@@ -46,6 +47,7 @@ export default function Profile() {
               <GeneratedAvatar seed={i} name={name || user.email} size={56} />{seed === i && <span className="avcheck"><Icon name="check" size={14} /></span>}
             </button>))}
         </div>}
+      </div>
       </div>
       {err && <p className="err">{err}</p>}
       <div><button className="btn primary big" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>

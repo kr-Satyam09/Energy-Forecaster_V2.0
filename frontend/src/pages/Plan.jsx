@@ -2,9 +2,9 @@ import React, { useState } from 'react'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { CategoryPicker, Computing, PlanResult } from '../components/results.jsx'
-import { AreaField, Icon, PlaceSearch } from '../components/ui.jsx'
+import { AreaField, FormAside, Icon, PlaceSearch } from '../components/ui.jsx'
 import { useRun } from './NewForecast.jsx'
-import { useT } from '../i18n.js'
+import { CAT_HI, useT } from '../i18n.js'
 
 export default function Plan() {
   const t = useT()
@@ -36,6 +36,7 @@ export default function Plan() {
     <form className="page rise" onSubmit={submit} noValidate>
       <div className="page-head"><h1 className="page-title">{t('Plan a new building')}</h1>
         <p className="mute">{t('Opening a shop, school, gym or office? Answer two questions and see how many units (kWh) it would use each month of a year, before it exists.')}</p></div>
+      <div className="with-aside">
       <div className="card step-card">
         <h2>{t('What will you build?')}</h2>
         {meta ? <CategoryPicker categories={meta.categories} value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
@@ -51,6 +52,13 @@ export default function Plan() {
         <PlaceSearch value={f.place} onChange={v => set('place', v)} />
         {(err || run.err) && <p className="err" role="alert">{err || run.err}</p>}
         <div className="step-nav"><span /><button className="btn primary big"><Icon name="plan" /> {t('Show the yearly estimate')}</button></div>
+      </div>
+      <FormAside rows={[
+          { label: 'Building', value: f.category ? `${t.lang === 'hi' ? (CAT_HI[f.category] || f.category) : f.category}${Number(f.area) >= 10 ? `, ${fmt(f.area)} m²` : ''}` : '' },
+          { label: 'Place', value: f.place ? f.place.label.split(',')[0] : '' },
+        ]}
+        tip="We use last year’s real weather for the city, day by day, so hot months show up as heavy months."
+        gets={['Units for every month of a year', 'A high month and a normal month for budgeting', 'The yearly bill in ₹ once you add your rate']} />
       </div>
     </form>
   )

@@ -2,13 +2,19 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { CategoryPicker, Computing, ForecastResult } from '../components/results.jsx'
-import { AreaField, Icon, PlaceSearch, StepSlide } from '../components/ui.jsx'
+import { AreaField, FormAside, Icon, PlaceSearch, StepSlide } from '../components/ui.jsx'
 import { CAT_HI as catHi, useT } from '../i18n.js'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d) }
 const TODAY = iso(new Date())
 const STEPS = ['Building', 'Place', 'Days', 'Your usage']
+const TIPS = [
+  'Not sure of the floor area? A rough figure is fine. If you add a bill later, it sets the level anyway.',
+  'Any city or town works. We fetch its weather for each day, so you never type a temperature.',
+  'Pick a past week if you want to compare the forecast with your meter afterwards.',
+  'A bill makes the forecast about 4 times closer. Daily readings make it closer still.',
+]
 const Why = ({ children }) => <p className="why"><Icon name="info" size={16} /><span>{children}</span></p>
 
 export function useRun() {
@@ -82,6 +88,7 @@ export default function NewForecast() {
         <li key={s} className={i === step ? 'now' : i < step ? 'done' : ''}><button type="button" onClick={() => i < step && setStep(i)} disabled={i > step}>
           <span className="sn">{i < step ? <Icon name="check" size={16} /> : i + 1}</span>{t(s)}</button></li>))}</ol>
 
+      <div className="with-aside">
       <div className="card step-card">
         <StepSlide step={step}>
         {step === 0 && <>
@@ -153,6 +160,16 @@ export default function NewForecast() {
           {step > 0 ? <button className="btn ghost" onClick={() => { setStepErr(''); setStep(s => s - 1) }}><Icon name="back" /> {t('Back')}</button> : <span />}
           {step < 3 ? <button className="btn primary" onClick={next}>{t('Continue')}</button> : <button className="btn primary big" onClick={submit}><Icon name="bolt" /> {t('Show my forecast')}</button>}
         </div>
+      </div>
+      <FormAside onEdit={i => { setStepErr(''); setStep(i) }}
+        rows={[
+          { label: 'Building', step: 0, value: f.category ? `${t.lang === 'hi' ? (catHi[f.category] || f.category) : f.category}${Number(f.area) >= 10 ? `, ${fmt(f.area)} m²` : ''}` : '' },
+          { label: 'Place', step: 1, value: f.place ? f.place.label.split(',')[0] : '' },
+          { label: 'Days', step: 2, value: step >= 2 ? `${Number(f.days)} ${t('days from')} ${new Date(f.start + 'T00:00:00').toLocaleDateString(t.lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' })}` : '' },
+          { label: 'Your usage', step: 3, value: step >= 3 ? (f.extra === 'bill' ? t('Last month’s bill') : f.extra === 'readings' ? t('Daily readings') : t('Skipped')) : '' },
+        ]}
+        tip={TIPS[step]}
+        gets={['Units for each day, with a likely range', 'The busiest day and hour', 'The cost in ₹ once you add your rate']} />
       </div>
     </div>
   )

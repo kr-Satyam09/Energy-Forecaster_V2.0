@@ -30,7 +30,6 @@ const NAV = [
   { to: '/app/plan', icon: 'plan', label: 'Plan a building' },
   { to: '/app/appliances', icon: 'plug', label: 'Appliances' },
   { to: '/app/history', icon: 'clock', label: 'History', tab: 'History' },
-  { to: '/app/profile', icon: 'user', label: 'Profile', side: true },
 ]
 
 // Clicking a menu item again opens a fresh page (new form), even if you are already on it.
@@ -81,8 +80,8 @@ function TabBar({ user, onSignOut }) {
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [open])
-  const more = NAV.filter(n => !n.tab)
-  const inMore = more.some(n => loc.pathname.startsWith(n.to)) || ['/app/settings', '/app/admin'].some(p => loc.pathname.startsWith(p))
+  const more = [...NAV.filter(n => !n.tab), { to: '/app/profile', icon: 'user', label: 'Profile' }]
+  const inMore = more.some(n => loc.pathname.startsWith(n.to)) || ['/app/settings', '/app/admin', '/app/profile'].some(p => loc.pathname.startsWith(p))
   return <>
     {open && <div className="sheet-bg" onClick={() => setOpen(false)} />}
     {open && <div className="sheet" role="dialog" aria-modal="true" aria-label="More">
@@ -122,10 +121,13 @@ function AppShell() {
           <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>{t('Settings')}</span></NavLink>
           {user.role === 'admin' && <NavLink to="/app/admin" className="side-link"><Icon name="shield" /><span>Admin</span></NavLink>}
         </nav>
+        {/* Always visible, whatever the screen height: you, your settings, and the way out. */}
         <div className="side-foot">
-          <div className="side-prefs"><ThemeButton label /><LangButton className="side-link as-btn" /></div>
-          <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.is_demo ? t('Deleted after 24 hours') : user.email}</small></span></NavLink>
-          <button className="side-link as-btn" onClick={logout}><Icon name="out" /><span>{t('Sign out')}</span></button>
+          <div className="side-prefs"><ThemeButton label /><LangButton className="side-pref" /></div>
+          <div className="side-me">
+            <NavLink to="/app/profile" className="side-user" title={t('Profile')}><Avatar user={user} size={36} /><span><b>{name}</b><small className="mute">{user.is_demo ? t('Deleted after 24 hours') : user.email}</small></span></NavLink>
+            <button type="button" className="side-out" onClick={logout} aria-label={t('Sign out')} title={t('Sign out')}><Icon name="out" /></button>
+          </div>
         </div>
       </aside>
       <header className="topbar">

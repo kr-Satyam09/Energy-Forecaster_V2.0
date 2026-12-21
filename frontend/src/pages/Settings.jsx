@@ -47,6 +47,7 @@ export default function Settings() {
   return (
     <div className="page rise">
       <div className="page-head"><h1 className="page-title">{t('Settings')}</h1></div>
+      <div className="set-cols">
       <div className="card set-group">
         <h3>Display</h3>
         <div className="toggle" role="group" aria-labelledby="theme-l">
@@ -103,6 +104,7 @@ export default function Settings() {
         <label className="field"><span>Type DELETE to confirm</span><input id="confirm" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="off" /></label>
         <div><button className="btn danger" disabled={confirm !== 'DELETE'}>Delete my account</button></div>
       </form>
+      </div>
       {err && <p className="err">{err}</p>}
       {toast}
     </div>

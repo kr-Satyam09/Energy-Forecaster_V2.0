@@ -39,12 +39,23 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     // the site's own typeface must load (a CSS build bug once made every page fall back to Times)
     const font = await p.evaluate(async () => { await document.fonts.ready; return { family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check('16px "Archivo Variable"') } })
     assert.ok(/Archivo/.test(font.family) && font.loaded, `Archivo font not in use: ${JSON.stringify(font)}`)
+    await p.waitForSelector('.lcd:not(.busy)')
+    // every rule in the stylesheet must apply (an unclosed brace once swallowed the whole landing page's CSS)
+    assert.equal(await p.locator('.lcd').evaluate(e => getComputedStyle(e).borderRadius), '14px', 'landing CSS not applied')
     await a11y(p, `landing (${scheme})`)
-    if (scheme === 'dark') {     // "try it now": a typical office in a city, no account
-      await p.click('.city-chips .chip:has-text("Dehradun")'); await p.waitForSelector('.teaser-result')
-      assert.match(await p.locator('.teaser-line').innerText(), /typical 1,000 m² office in Dehradun would use about [\d,]+ kWh/)
-      assert.equal(await p.locator('.teaser-result .bar, .teaser-result svg path').count() > 0, true)
-      await p.locator('#try').scrollIntoViewIfNeeded(); await a11y(p, 'landing teaser'); await p.screenshot({ path: path.join(SHOTS, '12-landing-teaser.png') })
+    if (scheme === 'dark') {     // the meter: a typical building in a city, live weather, no account
+      assert.match(await p.locator('.meter-note').innerText(), /typical 1,000 m² office in Dehradun/)
+      await p.click('.mkind:has-text("School")'); await p.waitForSelector('.lcd:not(.busy)')
+      assert.match(await p.locator('.meter-note').innerText(), /typical 2,500 m² school in Dehradun/)
+      const week = await p.locator('.lcd .seg').getAttribute('aria-label')
+      await p.click('.mbar >> nth=2')
+      assert.notEqual(await p.locator('.lcd .seg').getAttribute('aria-label'), week, 'tapping a day shows that day')
+      assert.equal(await p.locator('.mbar[aria-pressed=true]').count(), 1)
+      await p.click('.mchip:has-text("Mumbai")'); await p.waitForSelector('.lcd:not(.busy)')
+      assert.match(await p.locator('.meter-note').innerText(), /in Mumbai/)
+      await p.click('.who-tab:has-text("My home")'); assert.equal(await p.locator('.pv-scale').count(), 1)
+      await p.keyboard.press('ArrowLeft'); assert.equal(await p.locator('.who-tab[aria-selected=true]').innerText(), 'Planning a building')
+      await a11y(p, 'landing after using the meter'); await p.screenshot({ path: path.join(SHOTS, '12-landing.png'), fullPage: true })
     }
     await p.goto(BASE + '/login'); await a11y(p, `sign-in (${scheme})`)
     await ctx.close()
@@ -53,7 +64,7 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('demo: no sign-up, examples, forecast vs actual, nothing kept', async () => {
     const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' })
     const d = await dctx.newPage(); watch(d)
-    await d.goto(BASE + '/'); await d.click('.hero button:has-text("Try the demo")')
+    await d.goto(BASE + '/'); await d.click('.hero2 button:has-text("Try the demo")')
     await d.waitForSelector('.tour[role=dialog]'); await a11y(d, 'guided tour')                 // first visit: the one-minute guide
     await d.screenshot({ path: path.join(SHOTS, '00-tour.png') })
     for (let i = 0; i < 3; i++) await d.click('.tour button:has-text("Next")')
@@ -182,8 +193,14 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('.side a[href="/app/history"]'); await p.waitForSelector('.hrow')
     assert.equal(await p.locator('.hrow').count(), 4); await a11y(p, 'history')
   })
+  await step('short screen: sign out is visible without scrolling', async () => {
+    await p.setViewportSize({ width: 1280, height: 600 })
+    const box = await p.locator('.side-out').boundingBox()
+    assert.ok(box && box.y + box.height <= 600, `sign-out button off screen: ${JSON.stringify(box)}`)
+    await p.setViewportSize({ width: 1280, height: 860 })
+  })
   await step('profile avatar and settings', async () => {
-    await p.click('.side nav a[href="/app/profile"]'); await p.click('.avpick >> nth=3'); await p.click('text=Save profile'); await p.waitForSelector('.toast')
+    await p.click('.side-user'); await p.click('.avpick >> nth=3'); await p.click('text=Save profile'); await p.waitForSelector('.toast')
     await p.click('.side a[href="/app/settings"]'); await a11y(p, 'settings'); await shot('06-settings')
   })
   await step('हिंदी: menus, home and questions switch, then back to English', async () => {
@@ -199,13 +216,13 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   })
   await step('change password, then sign in with the new one', async () => {
     await p.fill('#cur', PW); await p.fill('#npw', PW2); await p.click('button:has-text("Change password")'); await p.waitForSelector('.toast')
-    await p.click('.side-foot button:has-text("Sign out")'); await p.waitForURL(BASE + '/')
+    await p.click('.side-out'); await p.waitForURL(BASE + '/')
     await p.goto(BASE + '/login'); await p.fill('#email', EMAIL); await p.fill('#password', PW)
     await p.click('button:has-text("Sign in")'); await p.waitForSelector('.watt-sad'); await shot('07-wrong-password')
     await p.fill('#password', PW2); await p.click('button:has-text("Sign in")'); await p.waitForURL(/\/app$/)
   })
   await step('forgot password shows the free recovery options (no email link)', async () => {
-    await p.click('.side-foot button:has-text("Sign out")'); await p.waitForURL(BASE + '/')
+    await p.click('.side-out'); await p.waitForURL(BASE + '/')
     await p.goto(BASE + '/login'); await p.click('summary:has-text("Forgot password?")')
     assert.match(await p.locator('.forgot p').innerText(), /ask the site admin/)
     await a11y(p, 'forgot password hint')

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api.js'
+import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { BillResult } from '../components/results.jsx'
-import { AreaField, Icon } from '../components/ui.jsx'
+import { AreaField, Icon, FormAside } from '../components/ui.jsx'
 import { useT } from '../i18n.js'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -48,6 +48,8 @@ export default function BillCheck() {
       <div className="page-head"><h1 className="page-title">{t('Is my bill normal?')}</h1>
         <p className="mute">{t('Type in two numbers from your electricity bill. We compare it with real buildings like yours and suggest what might explain a high bill. It takes about a minute.')}</p></div>
 
+      <div className="with-aside">
+      <div className="stack">
       <div className="card step-card">
         <h2><span className="qn">1</span> {t('What is the bill for?')}</h2>
         <div className="choice2" role="radiogroup" aria-label="Building">
@@ -95,6 +97,16 @@ export default function BillCheck() {
           : <p className="mute">You have no appliance list yet. With one, we can tell you which appliances probably explain the bill. <Link to="/app/appliances">Make one in the appliance planner</Link>, then come back.</p>}
         {err && <p className="err" role="alert">{err}</p>}
         <div className="step-nav"><span /><button className="btn primary big" disabled={busy}><Icon name="check" /> {busy ? t('Checking…') : t('Check my bill')}</button></div>
+      </div>
+      </div>
+      <FormAside rows={[
+          { label: 'The bill is for', value: f.building === 'home' ? [t('A home'), f.ac && 'AC', f.geyser && t('geyser')].filter(Boolean).join(', ') : f.category ? `${f.category}${Number(f.area) >= 10 ? `, ${fmt(f.area)} m²` : ''}` : '' },
+          { label: 'Units used (kWh)', value: Number(f.units) > 0 ? fmt(f.units) : '' },
+          { label: 'Bill period', value: days > 0 ? `${days} ${t('days')}` : '' },
+          { label: 'Amount to pay in ₹', value: Number(f.amount) > 0 ? `₹${fmt(f.amount)}` : '' },
+        ]}
+        tip="On most Indian bills, “units consumed” is the number you need. One unit is one kWh."
+        gets={['Low, normal or high, for this season', 'What a normal bill would be', 'What probably explains a high bill']} />
       </div>
     </form>
   )

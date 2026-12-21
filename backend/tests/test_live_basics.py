@@ -61,7 +61,21 @@ def test_teaser_needs_no_account_and_saves_nothing(client):
     assert set(out["days"][0]) == {"date", "kwh", "low", "high", "temp_max"}
 
 
-@pytest.mark.parametrize("q", ["lat=91&lon=0", "lat=0&lon=181", "lat=abc&lon=1", "lon=1"])
+@pytest.mark.parametrize("kind,category,area", [("school", "Education", 2500), ("shop", "Retail & food", 300),
+                                                 ("clinic", "Healthcare", 1500), ("hostel", "Lodging & dormitory", 2000)])
+def test_teaser_building_types(client, kind, category, area):
+    out = client.get(f"/api/teaser?lat=28.6&lon=77.2&type={kind}").json()
+    assert out["type"] == kind and out["category"] == category and out["floor_area_m2"] == area
+
+
+def test_bigger_typical_building_uses_more(client):
+    shop = client.get("/api/teaser?lat=28.6&lon=77.2&type=shop").json()["total_kwh"]
+    school = client.get("/api/teaser?lat=28.6&lon=77.2&type=school").json()["total_kwh"]
+    assert school > shop
+
+
+@pytest.mark.parametrize("q", ["lat=91&lon=0", "lat=0&lon=181", "lat=abc&lon=1", "lon=1",
+                               "lat=1&lon=1&type=mall", "lat=1&lon=1&type=Office"])
 def test_teaser_rejects_bad_places(client, q):
     assert client.get(f"/api/teaser?{q}").status_code == 422
 

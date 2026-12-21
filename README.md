@@ -59,8 +59,11 @@ data/           local only, never committed (raw + processed datasets)
   like AC, kWh and unit, stay as they are.
 - **Printable report:** "Print or save as PDF" on any result gives a clean light page with a title,
   the date, the numbers, the charts and the limits of the estimate.
-- **Try it now:** the landing page forecasts a typical 1,000 m² office in any city for the next
-  7 days, without an account. Nothing is saved; it is rate-limited.
+- **The meter (landing page):** pick a city and a kind of building (office, school, shop, clinic,
+  hostel) and a meter display shows the units for the next 7 days, with bill-style bars you can tap
+  for each day. No account, nothing saved, rate-limited, and clearly labelled as a typical building.
+- **Wide screens used well:** forms have a side panel with your answers so far and a tip; settings
+  and profile use two columns; sign out is always visible at the bottom of the menu.
 - **Motion with a purpose:** a short welcome after signing in, steps that slide the way you are going,
   choices that answer with a small pop, results that arrive in order. Calm mode in Settings, or
   "reduce motion" on the device, turns all of it off.
