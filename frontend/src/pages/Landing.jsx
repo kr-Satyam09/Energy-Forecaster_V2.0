@@ -2,9 +2,11 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import Tour, { tourSeen } from '../components/Tour.jsx'
+import { useT } from '../i18n.js'
 import ParticleField from '../components/ParticleField.jsx'
 import FlowMap from '../components/FlowMap.jsx'
-import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
+import Teaser from '../components/Teaser.jsx'
+import { Icon, Logo, LangButton, ThemeButton } from '../components/ui.jsx'
 
 // Example office in the demo map. Ranges are the trained model's real Office figures.
 const WEEK = [1080, 1110, 1095, 1120, 1060, 640, 560]
@@ -19,6 +21,7 @@ const DEMO_INPUTS = [
 /* One click into the real app with a temporary account: no email, no password, deleted after 24 hours.
    First-time visitors see the one-minute guide first; its last button starts the demo. */
 export function DemoButton({ className = 'btn ghost big', children = 'Try the demo, no sign-up' }) {
+  const t = useT()
   const { startDemo } = useAuth()
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
@@ -29,7 +32,7 @@ export function DemoButton({ className = 'btn ghost big', children = 'Try the de
     try { await startDemo(); nav('/app') } catch (e) { setErr(e.message); setBusy(false) }
   }
   return <>
-    <button type="button" className={className} onClick={() => (tourSeen() ? go() : setTour(true))} disabled={busy}><Icon name="bolt" /> {busy ? 'Opening the demo…' : children}</button>
+    <button type="button" className={className} onClick={() => (tourSeen() ? go() : setTour(true))} disabled={busy}><Icon name="bolt" /> {busy ? t('Opening the demo…') : t(children)}</button>
     {err && <p className="err demo-err" role="alert">{err}</p>}
     <Tour open={tour} onClose={() => setTour(false)} finish={{ label: 'Start the demo', run: go }} />
   </>
@@ -37,23 +40,26 @@ export function DemoButton({ className = 'btn ghost big', children = 'Try the de
 
 /* "How it works": the same guide, any time. */
 export function TourButton({ className = 'btn quiet', children = 'How it works (1 minute)' }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" className={className} onClick={() => setOpen(true)}><Icon name="help" /> {children}</button>
+    <button type="button" className={className} onClick={() => setOpen(true)}><Icon name="help" /> {typeof children === 'string' ? t(children) : children}</button>
     <Tour open={open} onClose={() => setOpen(false)} />
   </>
 }
 
 export function PublicNav() {
+  const t = useT()
   return (
     <header className="pnav">
       <Link to="/" className="side-logo"><Logo /><span>Energy Forecaster</span></Link>
       <nav>
-        <a href="/#how" className="hide-sm">How it works</a>
-        <Link to="/privacy" className="hide-sm">Privacy</Link>
+        <a href="/#how" className="hide-sm">{t('How it works')}</a>
+        <Link to="/privacy" className="hide-sm">{t('Privacy')}</Link>
+        <LangButton className="langbtn" />
         <ThemeButton />
-        <Link to="/login" className="btn ghost">Sign in</Link>
-        <Link to="/register" className="btn primary hide-xs">Create free account</Link>
+        <Link to="/login" className="btn ghost">{t('Sign in')}</Link>
+        <Link to="/register" className="btn primary hide-xs">{t('Create free account')}</Link>
       </nav>
     </header>
   )
@@ -75,6 +81,7 @@ export function Footer() {
 }
 
 export default function Landing() {
+  const t = useT()
   const [bill, setBill] = useState(false)
   return (
     <div className="landing">
@@ -83,13 +90,13 @@ export default function Landing() {
         <div className="hero-glow" aria-hidden="true" />
         <PublicNav />
         <div className="hero-copy rise">
-          <h1>Know your building’s electricity before the bill arrives</h1>
-          <p className="lede">Daily forecasts for schools, offices, shops and other buildings, using live weather for your city. Planning a new building? Get a yearly estimate too.</p>
+          <h1>{t('Know your building’s electricity before the bill arrives')}</h1>
+          <p className="lede">{t('Daily forecasts for schools, offices, shops and other buildings, using live weather for your city. Planning a new building? Get a yearly estimate too.')}</p>
           <div className="cta">
-            <Link to="/register" className="btn primary big">Create a free account</Link>
+            <Link to="/register" className="btn primary big">{t('Create a free account')}</Link>
             <DemoButton />
           </div>
-          <p className="free">Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.</p>
+          <p className="free">{t('Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.')}</p>
           <TourButton className="btn quiet tour-link" />
         </div>
         <div className="floaters" aria-hidden="true">
@@ -99,6 +106,8 @@ export default function Landing() {
         </div>
         <p className="sample-note">Figures above are examples.</p>
       </section>
+
+      <Teaser />
 
       <section className="band how" id="how">
         <div className="how-copy">

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/tariff.test.js",
+    "test": "node --test tests/tariff.test.js tests/api.test.js",
     "e2e": "node e2e/run.cjs"
   },
   "dependencies": {

@@ -4,7 +4,8 @@ import { useAuth } from '../auth.jsx'
 import WireCity from '../components/WireCity.jsx'
 import Watt from '../components/Watt.jsx'
 import { motionOK } from '../prefs.js'
-import { Icon, Logo, ThemeButton } from '../components/ui.jsx'
+import { Icon, LangButton, Logo, ThemeButton } from '../components/ui.jsx'
+import { useT } from '../i18n.js'
 import { DemoButton, TourButton } from './Landing.jsx'
 
 const safeNext = n => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/app')
@@ -31,6 +32,7 @@ function GoogleMark() {
 }
 
 export default function Auth({ mode }) {
+  const t = useT()
   const { user, meta, login, register } = useAuth()
   const [params] = useSearchParams()
   const nav = useNavigate()
@@ -89,7 +91,7 @@ export default function Auth({ mode }) {
         </div>
       </section>
       <section className="auth-panel">
-        <div className="auth-theme"><ThemeButton /></div>
+        <div className="auth-theme"><LangButton className="langbtn" /><ThemeButton /></div>
         <div className="auth-card rise">
           <div className="tabs" role="tablist">
             <Link role="tab" aria-selected={!isReg} to={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>Sign in</Link>
@@ -99,11 +101,11 @@ export default function Auth({ mode }) {
             <Watt mood={mood} lookX={focus === 'email' ? Math.min(email.length / 28, 1) * 2 - 1 : 0} size={84} />
             <p className={'watt-say' + (mood === 'sad' ? ' bad' : mood === 'happy' || mood === 'cheer' ? ' good' : '')} aria-hidden="true">{say}</p>
           </div>
-          <h1 className="auth-title">{isReg ? 'Create your free account' : 'Sign in to Energy Forecaster'}</h1>
+          <h1 className="auth-title">{t(isReg ? 'Create your free account' : 'Sign in to Energy Forecaster')}</h1>
 
           {meta?.google_sign_in !== false && (
             <>
-              <a className="btn google block big" href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}><GoogleMark /> Continue with Google</a>
+              <a className="btn google block big" href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}><GoogleMark /> {t('Continue with Google')}</a>
               <div className="or"><span>or use your email</span></div>
             </>
           )}
@@ -111,10 +113,10 @@ export default function Auth({ mode }) {
           <form onSubmit={submit} noValidate className="auth-form">
             {isReg && <label className="field"><span>Your name <span className="mute">(optional)</span></span>
               <input id="name" value={name} onChange={e => setName(e.target.value)} maxLength={80} autoComplete="name" /></label>}
-            <label className="field"><span>Email</span>
+            <label className="field"><span>{t('Email')}</span>
               <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" inputMode="email"
                 onFocus={() => setFocus('email')} onBlur={() => setFocus(null)} key={'e' + sadTick} className={sad ? 'shake' : emailOk ? 'ok' : ''} aria-invalid={sad || undefined} /></label>
-            <label className="field"><span>Password</span>
+            <label className="field"><span>{t('Password')}</span>
               <div className="pw">
                 <input id="password" type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} required minLength={isReg ? 10 : 1} maxLength={128}
                   autoComplete={isReg ? 'new-password' : 'current-password'}
@@ -128,9 +130,9 @@ export default function Auth({ mode }) {
               {isReg && <small>{st ? <span style={{ color: st.c }}>{st.t}</span> : 'At least 10 characters.'} A short sentence is easy to remember and hard to guess.</small>}
             </label>
             {err && <p className="err" role="alert">{err}</p>}
-            <button className="btn primary block big" disabled={busy}>{busy ? (isReg ? 'Creating account…' : 'Signing in…') : (isReg ? 'Create account' : 'Sign in')}</button>
+            <button className="btn primary block big" disabled={busy}>{busy ? t(isReg ? 'Creating account…' : 'Signing in…') : t(isReg ? 'Create account' : 'Sign in')}</button>
           </form>
-          <div className="auth-demo"><span className="mute small">Just looking?</span><DemoButton className="btn quiet" /><TourButton className="btn quiet">New here? 1-minute tour</TourButton></div>
+          <div className="auth-demo"><span className="mute small">{t('Just looking?')}</span><DemoButton className="btn quiet" /><TourButton className="btn quiet">New here? 1-minute tour</TourButton></div>
           <p className="mute small auth-note">Free and non-commercial. We store only what the app needs. <Link to="/privacy">Privacy</Link></p>
         </div>
       </section>

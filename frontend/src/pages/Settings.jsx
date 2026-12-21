@@ -1,3 +1,4 @@
+import { getLang, setLang, useT } from '../i18n.js'
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
@@ -15,6 +16,8 @@ function Toggle({ id, checked, onChange, title, desc }) {
 }
 
 export default function Settings() {
+  const t = useT()
+  const [lang, setL] = useState(getLang)
   const { user, setUser, logout } = useAuth()
   const [sessions, setSessions] = useState(null)
   const [cur, setCur] = useState(''), [npw, setNpw] = useState('')
@@ -26,7 +29,7 @@ export default function Settings() {
   const [confirm, setConfirm] = useState('')
   const [err, setErr] = useState('')
   const [toast, show] = useToast()
-  const update = (k, v) => { const n = { ...p, [k]: v }; setP(n); setPrefs(n) }
+  const update = (k, v) => { const n = { ...getPrefs(), [k]: v }; setP(n); setPrefs(n) }   // fresh copy: keeps the language and unit
 
   async function download() {
     try {
@@ -43,13 +46,18 @@ export default function Settings() {
   }
   return (
     <div className="page rise">
-      <div className="page-head"><h1 className="page-title">Settings</h1></div>
+      <div className="page-head"><h1 className="page-title">{t('Settings')}</h1></div>
       <div className="card set-group">
         <h3>Display</h3>
         <div className="toggle" role="group" aria-labelledby="theme-l">
           <span><b id="theme-l">Theme</b><small className="mute">Light, dark, or follow your device.</small></span>
           <div className="switch">{[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) =>
             <button key={k} type="button" aria-pressed={p.theme === k} onClick={() => update('theme', k)}>{l}</button>)}</div>
+        </div>
+        <div className="toggle" role="group" aria-labelledby="lang-l">
+          <span><b id="lang-l">Language / भाषा</b><small className="mute">Menus, questions and summaries in Hindi. Numbers and technical words stay the same.</small></span>
+          <div className="switch">{[['en', 'English'], ['hi', 'हिंदी']].map(([k, l]) =>
+            <button key={k} type="button" lang={k} aria-pressed={lang === k} onClick={() => { setLang(k); setL(k) }}>{l}</button>)}</div>
         </div>
         <Toggle id="large" checked={p.large} onChange={v => update('large', v)} title="Larger text" desc="Makes all text and buttons bigger." />
         <Toggle id="calm" checked={p.calm} onChange={v => update('calm', v)} title="Calm mode" desc="Turns off moving backgrounds and animations." />

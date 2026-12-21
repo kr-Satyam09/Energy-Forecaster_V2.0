@@ -53,7 +53,17 @@ data/           local only, never committed (raw + processed datasets)
   needs a paid, verified domain, and this is a free student project. Forgotten passwords are
   covered by Google sign-in or by the admin (see below).
 - **Bill in ₹:** enter the rate per unit (or slabs), fixed charge and tax from your bill. These are kept
-  in your browser, not on the server.
+  in your browser, not on the server. Every result can then be shown in units or in ₹ with one switch.
+- **हिंदी:** menus, the home page, the guide, the questions in each form, the result summaries and the
+  bill check can be shown in Hindi (one button in the menu, or in Settings). Words people already use,
+  like AC, kWh and unit, stay as they are.
+- **Printable report:** "Print or save as PDF" on any result gives a clean light page with a title,
+  the date, the numbers, the charts and the limits of the estimate.
+- **Try it now:** the landing page forecasts a typical 1,000 m² office in any city for the next
+  7 days, without an account. Nothing is saved; it is rate-limited.
+- **Motion with a purpose:** a short welcome after signing in, steps that slide the way you are going,
+  choices that answer with a small pop, results that arrive in order. Calm mode in Settings, or
+  "reduce motion" on the device, turns all of it off.
 
 ## Results so far
 
@@ -103,6 +113,18 @@ electrical energy dataset*, figshare, https://doi.org/10.6084/m9.figshare.c.3893
 - Every push runs a gitleaks secret scan, the backend tests and a dependency audit.
 - Full checklist: [`docs/security.md`](docs/security.md).
 
+## Running it live
+
+Free hosting: Render (website and API in one Docker container) and Neon (Postgres), both in
+Singapore. Step by step, with backups and Google sign-in: [`docs/deploy.md`](docs/deploy.md).
+
+- `GET /api/health` checks the database too, so Render restarts the app if it can't reach it.
+- Logs are one JSON line per request (request ID, method, path, status, time). They never contain
+  emails, places, cookies or IP addresses. Every response carries an `X-Request-ID` to match a
+  user's report with the log line.
+- The free plan sleeps after 15 idle minutes and takes about a minute to wake. The site shows a
+  "Waking up the server…" notice and retries for up to 90 seconds, instead of an error.
+
 ## Run it locally
 
 Two terminals, both from the repo folder with `.venv` active.
@@ -123,8 +145,8 @@ npm run dev                   # open http://localhost:5173
 ## Tests
 
 ```
-cd backend && python -m pytest            # API, security, migrations (113 tests)
-cd frontend && npm test                   # bill maths
+cd backend && python -m pytest            # API, security, migrations, live basics
+cd frontend && npm test                   # bill maths, waking-up retries
 cd frontend && npm run build && python e2e/serve.py    # then, in a second terminal:
 cd frontend && npm run e2e                # browser walk-through + accessibility check
 ```

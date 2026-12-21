@@ -4,14 +4,18 @@ Energy Forecaster v2 API.
 Same-origin by design: in development Vite proxies /api to this server, and in
 production this server also serves the built website. So no CORS is enabled at all.
 """
+import json
 import logging
 import os
+import secrets
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from sqlalchemy import text
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -20,11 +24,36 @@ from . import migrate
 from .db import make_engine, make_sessionmaker
 from .limiter import limiter
 from .predictor import Predictor
-from .routes import account, admin, appliances, auth, billcheck, forecast
+from .routes import account, admin, appliances, auth, billcheck, forecast, teaser
 from .billcheck import Norms
 from .security import csrf_ok
 
 log = logging.getLogger("app")
+access = logging.getLogger("access")
+
+
+class JsonLogs(logging.Formatter):
+    """One JSON object per line in production, so the host's log viewer can search fields."""
+    def format(self, record):
+        out = {"t": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"), "level": record.levelname, "logger": record.name,
+               "msg": record.getMessage()}
+        out.update(getattr(record, "fields", {}))
+        if record.exc_info:
+            out["error"] = self.formatException(record.exc_info)
+        return json.dumps(out)
+
+
+def setup_logging(prod: bool) -> None:
+    root = logging.getLogger()
+    if any(getattr(h, "_ef", False) for h in root.handlers):
+        return
+    h = logging.StreamHandler()
+    h._ef = True
+    h.setFormatter(JsonLogs() if prod else logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    root.addHandler(h)
+    root.setLevel(logging.INFO)
+    for noisy in ("httpx", "httpcore"):     # their INFO lines print full weather URLs, which include locations
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 MAX_BODY_BYTES = 64 * 1024
 # The website: only our own files, plus Google profile photos. No inline scripts, no other hosts.
@@ -37,6 +66,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"   # built fronten
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     prod = settings.env == "production"
+    setup_logging(prod)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -71,6 +101,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
+        # A short id per request, sent back as X-Request-ID, so an error a user reports can be found in
+        # the logs. Logs hold method, path, status and time only: no query strings, bodies, IPs or emails.
+        rid = secrets.token_hex(6)
+        started = time.perf_counter()
         path = request.url.path
         if path.startswith("/api") and request.method in UNSAFE:
             size = request.headers.get("content-length")
@@ -83,7 +117,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return JSONResponse({"detail": "Security token missing or expired. Refresh the page."},
                                     status_code=403)
         response = await call_next(request)
+        if path.startswith("/api") and path != "/api/health":
+            access.info("request", extra={"fields": {"id": rid, "method": request.method, "path": path,
+                                                      "status": response.status_code,
+                                                      "ms": round((time.perf_counter() - started) * 1000)}})
         h = response.headers
+        h["X-Request-ID"] = rid
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -100,9 +139,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "model_version": app.state.predictor.version}
+        """For the host's health check: the model is loaded and the database answers."""
+        try:
+            with app.state.engine.connect() as c:
+                c.execute(text("SELECT 1"))
+        except Exception:
+            log.exception("health check: database not reachable")
+            return JSONResponse({"ok": False, "db": "down"}, status_code=503)
+        return {"ok": True, "db": "ok", "model_version": app.state.predictor.version}
 
-    for r in (auth.router, forecast.router, appliances.router, billcheck.router, account.router, admin.router):
+    for r in (auth.router, forecast.router, appliances.router, billcheck.router, teaser.router, account.router, admin.router):
         app.include_router(r)
 
     # ---- one-service deploy: serve the built website (added in the frontend step) ----
@@ -112,8 +158,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if path.startswith("api/"):
                 raise HTTPException(404, "Not found.")
             f = (STATIC_DIR / path).resolve()
-            if path and f.is_file() and STATIC_DIR in f.parents:   # blocks ../ path traversal
+            if path and f.is_file() and STATIC_DIR in f.parents and f.name != "index.html":   # blocks ../ path traversal
                 return FileResponse(f)
-            return FileResponse(STATIC_DIR / "index.html")
+            return HTMLResponse(index_html)
+
+        # Link previews (WhatsApp, LinkedIn) need full addresses: fill in this site's own address.
+        index_html = (STATIC_DIR / "index.html").read_text(encoding="utf-8").replace("__SITE_URL__", settings.app_origin)
 
     return app

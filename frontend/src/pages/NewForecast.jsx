@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { CategoryPicker, Computing, ForecastResult } from '../components/results.jsx'
-import { AreaField, Icon, PlaceSearch } from '../components/ui.jsx'
+import { AreaField, Icon, PlaceSearch, StepSlide } from '../components/ui.jsx'
+import { CAT_HI as catHi, useT } from '../i18n.js'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d) }
@@ -26,6 +27,7 @@ export function useRun() {
 }
 
 export default function NewForecast() {
+  const t = useT()
   const { meta } = useAuth()
   const [step, setStep] = useState(0)
   const [f, setF] = useState({ custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
@@ -68,42 +70,43 @@ export default function NewForecast() {
   )
   if (run.phase === 'result') return (
     <div className="page">
-      <div className="page-head"><button className="btn ghost" onClick={() => run.setPhase('form')}><Icon name="back" /> Change inputs</button></div>
+      <div className="page-head"><button className="btn ghost" onClick={() => run.setPhase('form')}><Icon name="back" /> {t('Change inputs')}</button></div>
       <ForecastResult r={run.result} />
     </div>
   )
 
   return (
     <div className="page rise">
-      <div className="page-head"><h1 className="page-title">Forecast the next days</h1><p className="mute">Four quick questions about a building that’s already in use. You’ll see how many units (kWh) it will use each day, the busiest day, and the cost if you add your rate.</p></div>
+      <div className="page-head"><h1 className="page-title">{t('Forecast the next days')}</h1><p className="mute">{t('Four quick questions about a building that’s already in use. You’ll see how many units (kWh) it will use each day, the busiest day, and the cost if you add your rate.')}</p></div>
       <ol className="stepper" aria-label="Steps">{STEPS.map((s, i) => (
         <li key={s} className={i === step ? 'now' : i < step ? 'done' : ''}><button type="button" onClick={() => i < step && setStep(i)} disabled={i > step}>
-          <span className="sn">{i < step ? <Icon name="check" size={16} /> : i + 1}</span>{s}</button></li>))}</ol>
+          <span className="sn">{i < step ? <Icon name="check" size={16} /> : i + 1}</span>{t(s)}</button></li>))}</ol>
 
       <div className="card step-card">
+        <StepSlide step={step}>
         {step === 0 && <>
-          <h2>What kind of building is it?</h2>
-          <Why>Different buildings use electricity differently: a hostel peaks at night, an office in the afternoon.</Why>
+          <h2>{t('What kind of building is it?')}</h2>
+          <Why>{t('Different buildings use electricity differently: a hostel peaks at night, an office in the afternoon.')}</Why>
           {meta ? <CategoryPicker categories={meta.categories} value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
-          <h2 className="h2-gap">How big is it?</h2>
+          <h2 className="h2-gap">{t('How big is it?')}</h2>
           <div className="row2">
-            <AreaField id="area" label="Floor area" value={f.area} onChange={v => set('area', v)} placeholder="For example 2500" hint="All floors added together." helper />
+            <AreaField id="area" label={t('Floor area')} value={f.area} onChange={v => set('area', v)} placeholder="For example 2500" hint={t('All floors added together.')} helper />
           </div>
-          <details className="more-details"><summary>More details (optional)</summary>
+          <details className="more-details"><summary>{t('More details (optional)')}</summary>
             <label className="field narrow-field"><span>Year it was built</span><input id="year" type="number" min="1800" max={new Date().getFullYear()} value={f.year} onChange={e => set('year', e.target.value)} placeholder="For example 2005" /><small>Newer buildings often use a little less. Leave it blank if you’re not sure.</small></label>
           </details>
         </>}
         {step === 1 && <>
-          <h2>Which city or town is it in?</h2>
-          <Why>We look up the weather forecast for every day there, automatically. Hot days mean more fans and AC.</Why>
+          <h2>{t('Which city or town is it in?')}</h2>
+          <Why>{t('We look up the weather forecast for every day there, automatically. Hot days mean more fans and AC.')}</Why>
           <PlaceSearch value={f.place} onChange={v => set('place', v)} />
         </>}
         {step === 2 && <>
-          <h2>Which days do you want to see?</h2>
+          <h2>{t('Which days do you want to see?')}</h2>
           <div className="chips" role="group" aria-label="Days">
-            <button type="button" className="chip" aria-pressed={!f.custom && f.start === TODAY && Number(f.days) === 7} onClick={() => setF(s => ({ ...s, custom: false, start: TODAY, days: 7 }))}>The next 7 days</button>
-            <button type="button" className="chip" aria-pressed={!f.custom && f.start === TODAY && Number(f.days) === 14} onClick={() => setF(s => ({ ...s, custom: false, start: TODAY, days: 14 }))}>The next 14 days</button>
-            <button type="button" className="chip" aria-pressed={!!f.custom} onClick={() => set('custom', true)}>Other dates</button>
+            <button type="button" className="chip" aria-pressed={!f.custom && f.start === TODAY && Number(f.days) === 7} onClick={() => setF(s => ({ ...s, custom: false, start: TODAY, days: 7 }))}>{t('The next 7 days')}</button>
+            <button type="button" className="chip" aria-pressed={!f.custom && f.start === TODAY && Number(f.days) === 14} onClick={() => setF(s => ({ ...s, custom: false, start: TODAY, days: 14 }))}>{t('The next 14 days')}</button>
+            <button type="button" className="chip" aria-pressed={!!f.custom} onClick={() => set('custom', true)}>{t('Other dates')}</button>
           </div>
           {f.custom && <div className="row2 rise">
             <label className="field"><span>First day</span><input id="start" type="date" value={f.start} min={addDays(TODAY, -90)} max={addDays(TODAY, 14)} onChange={e => set('start', e.target.value)} />
@@ -113,15 +116,15 @@ export default function NewForecast() {
           </div>}
         </>}
         {step === 3 && <>
-          <h2>Do you know how much it used recently?</h2>
-          <Why>Optional, but it helps the most. Every building is run differently, and your own numbers tell us how yours is run.</Why>
+          <h2>{t('Do you know how much it used recently?')}</h2>
+          <Why>{t('Optional, but it helps the most. Every building is run differently, and your own numbers tell us how yours is run.')}</Why>
           <div className="opt-cards" role="radiogroup" aria-label="Your usage">
             <button type="button" role="radio" aria-checked={f.extra === 'bill'} className="choice" onClick={() => set('extra', 'bill')}>
-              <Icon name="bill" size={22} /><b>I have last month’s bill</b><span className="mute">Two numbers from the bill. About 4 times closer.</span></button>
+              <Icon name="bill" size={22} /><b>{t('I have last month’s bill')}</b><span className="mute">{t('Two numbers from the bill. About 4 times closer.')}</span></button>
             <button type="button" role="radio" aria-checked={f.extra === 'readings'} className="choice" onClick={() => set('extra', 'readings')}>
-              <Icon name="clock" size={22} /><b>I have daily meter readings</b><span className="mute">2 to 4 weeks of daily units. The closest.</span></button>
+              <Icon name="clock" size={22} /><b>{t('I have daily meter readings')}</b><span className="mute">{t('2 to 4 weeks of daily units. The closest.')}</span></button>
             <button type="button" role="radio" aria-checked={f.extra === 'none'} className="choice" onClick={() => set('extra', 'none')}>
-              <Icon name="info" size={22} /><b>No, skip this</b><span className="mute">You’ll get the typical use for buildings like yours.</span></button>
+              <Icon name="info" size={22} /><b>{t('No, skip this')}</b><span className="mute">{t('You’ll get the typical use for buildings like yours.')}</span></button>
           </div>
           {f.extra === 'readings' && <div className="readings-box">
             <label className="field"><span>Daily readings in kWh, oldest first</span>
@@ -134,18 +137,21 @@ export default function NewForecast() {
             </div>
           </div>}
           {f.extra === 'bill' && <div className="row3 top">
-            <label className="field"><span>Units used (kWh)</span><input id="kwh" type="number" min="0" step="any" inputMode="decimal" value={f.kwh} onChange={e => set('kwh', e.target.value)} />
+            <label className="field"><span>{t('Units used (kWh)')}</span><input id="kwh" type="number" min="0" step="any" inputMode="decimal" value={f.kwh} onChange={e => set('kwh', e.target.value)} />
               <small>On the bill: “units consumed” or “total units”. 1 unit = 1 kWh.</small></label>
             <label className="field"><span>Bill period: from</span><input id="bs" type="date" value={f.bs} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('bs', e.target.value)} /></label>
             <label className="field"><span>to</span><input id="be" type="date" value={f.be} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('be', e.target.value)} />
               <small>7 to 62 days, ending in the last 3 months.</small></label>
           </div>}
         </>}
-        {step === 3 && <div className="review"><Icon name="check" size={18} /><span><b>Ready:</b> {f.category ? (f.category === 'Other' ? 'a building' : `${/^[aeiou]/i.test(f.category) ? 'an' : 'a'} ${f.category.toLowerCase()} building`) : 'a building'}{f.area ? ` of ${fmt(f.area)} m²` : ''}{f.place ? ` in ${f.place.label.split(',')[0]}` : ''}, {Number(f.days)} {Number(f.days) === 1 ? 'day' : 'days'} from {new Date(f.start + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}{f.extra === 'bill' ? ', using your bill' : f.extra === 'readings' ? ', using your daily readings' : ''}.</span></div>}
+        {step === 3 && <div className="review"><Icon name="check" size={18} /><span><b>{t('Ready:')}</b> {t.lang === 'hi'
+          ? `${f.place ? `${f.place.label.split(',')[0]} में ` : ''}${f.category ? `${catHi[f.category] || f.category} की इमारत` : 'इमारत'}${f.area ? `, ${fmt(f.area)} m²` : ''}, ${new Date(f.start + 'T00:00:00').toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' })} से ${Number(f.days)} दिन${f.extra === 'bill' ? ', आपके बिल के साथ' : f.extra === 'readings' ? ', आपकी रोज़ की रीडिंग के साथ' : ''}।`
+          : `${f.category ? (f.category === 'Other' ? 'a building' : `${/^[aeiou]/i.test(f.category) ? 'an' : 'a'} ${f.category.toLowerCase()} building`) : 'a building'}${f.area ? ` of ${fmt(f.area)} m²` : ''}${f.place ? ` in ${f.place.label.split(',')[0]}` : ''}, ${Number(f.days)} ${Number(f.days) === 1 ? 'day' : 'days'} from ${new Date(f.start + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${f.extra === 'bill' ? ', using your bill' : f.extra === 'readings' ? ', using your daily readings' : ''}.`}</span></div>}
+        </StepSlide>
         {(stepErr || run.err) && <p className="err" role="alert">{stepErr || run.err}</p>}
         <div className="step-nav">
-          {step > 0 ? <button className="btn ghost" onClick={() => { setStepErr(''); setStep(s => s - 1) }}><Icon name="back" /> Back</button> : <span />}
-          {step < 3 ? <button className="btn primary" onClick={next}>Continue</button> : <button className="btn primary big" onClick={submit}><Icon name="bolt" /> Show my forecast</button>}
+          {step > 0 ? <button className="btn ghost" onClick={() => { setStepErr(''); setStep(s => s - 1) }}><Icon name="back" /> {t('Back')}</button> : <span />}
+          {step < 3 ? <button className="btn primary" onClick={next}>{t('Continue')}</button> : <button className="btn primary big" onClick={submit}><Icon name="bolt" /> {t('Show my forecast')}</button>}
         </div>
       </div>
     </div>

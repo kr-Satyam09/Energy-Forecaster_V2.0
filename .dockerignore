@@ -1,0 +1,15 @@
+# Keep secrets, data and build leftovers out of the image
+**/.env
+**/.env.*
+!backend/.env.example
+.git
+.github
+data
+reports
+docs
+**/node_modules
+**/__pycache__
+**/*.db
+backend/static
+frontend/e2e/screens
+.venv

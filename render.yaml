@@ -1,0 +1,27 @@
+# Render blueprint: New > Blueprint, pick this repo. Values marked sync: false are typed into the
+# Render dashboard (never into this file). See docs/deploy.md for every step.
+services:
+  - type: web
+    name: energy-forecaster
+    runtime: docker
+    plan: free
+    region: singapore              # closest Render region to India
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true        # Render makes a long random value; it never appears in git
+      - key: DATABASE_URL
+        sync: false                # the Neon connection string
+      - key: APP_ORIGIN
+        sync: false                # e.g. https://energy-forecaster.onrender.com
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: MODEL_SHA256
+        sync: false                # optional: refuse to start if the model file was changed

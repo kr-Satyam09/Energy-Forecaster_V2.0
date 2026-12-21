@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { getPrefs, motionOK, resolvedTheme, setPrefs } from '../prefs.js'
+import { setLang, useT } from '../i18n.js'
 
 /* ---------- icons (simple strokes, 24px grid) ---------- */
 const P = {
@@ -27,6 +28,7 @@ const P = {
   help: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
   next: 'M9 18l6-6-6-6',
   close: 'M18 6L6 18M6 6l12 12',
+  print: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
   building: 'M4 21V4h10v17M14 9h6v12M7.5 8h3M7.5 12h3M7.5 16h3M16.5 13h1M16.5 17h1M2 21h20',
 }
 export function Icon({ name, size = 20, fill = false }) {
@@ -151,7 +153,7 @@ export function DailyChart({ days, actuals = {} }) {
   const dnum = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
   return (
     <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
-      <svg width={w} height={h} role="img" aria-label={`Daily forecast chart. ${days.map((d, i) => `${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh${act[i] != null ? `, meter read ${fmt(act[i])}` : ''}`).join(', ')}`}>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Daily forecast chart. ${days.map((d, i) => `${dname(d.date)} ${dnum(d.date)}: ${fmt(d.kwh)} kWh${act[i] != null ? `, meter read ${fmt(act[i])}` : ''}`).join(', ')}`}>
         <defs><linearGradient id="bandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5CE1E6" stopOpacity=".28" /><stop offset="1" stopColor="#5CE1E6" stopOpacity=".06" /></linearGradient></defs>
         {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
           <text x={pl - 8} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t)}</text></g>)}
@@ -216,7 +218,7 @@ export function MonthCombo({ months, bills }) {
         {line && <span><i className={'lg-line ' + line.key} />{line.label}</span>}
       </div>
       <div ref={box} className="chart" onMouseLeave={() => setHover(null)}>
-        <svg width={w} height={h} role="img" aria-label={`Month by month: ${months.map((mm, i) => `${MONTHS_LONG[mm.month - 1]} ${fmt(mm.kwh)} kWh${bills ? `, bill ${rs(bills[i])}` : ''}`).join('; ')}`}>
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Month by month: ${months.map((mm, i) => `${MONTHS_LONG[mm.month - 1]} ${fmt(mm.kwh)} kWh${bills ? `, bill ${rs(bills[i])}` : ''}`).join('; ')}`}>
           <defs><linearGradient id="mbarg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--amber)" /><stop offset="1" stopColor="var(--ember)" /></linearGradient></defs>
           {ticks.map((k, i) => <g key={i}>
             <line x1={pl} x2={w - pr} y1={YL(maxL * k)} y2={YL(maxL * k)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
@@ -264,12 +266,26 @@ export function useTheme() {
   useEffect(() => { const f = () => setT(resolvedTheme()); window.addEventListener('ef-theme', f); return () => window.removeEventListener('ef-theme', f) }, [])
   return t
 }
+// English / हिंदी switch. Shows the other language's name, in that language, so anyone can find it.
+export function LangButton({ className = 'langbtn' }) {
+  const t = useT()
+  const other = t.lang === 'hi' ? 'en' : 'hi'
+  return (
+    <button type="button" className={className} onClick={() => setLang(other)} title={other === 'hi' ? 'हिंदी में देखें' : 'Switch to English'}>
+      <span className="lang-ic" aria-hidden="true">{other === 'hi' ? 'अ' : 'A'}</span>
+      <span className="lang-name" lang={other}>{other === 'hi' ? 'हिंदी' : 'English'}</span>
+      <span className="sr-only">{other === 'hi' ? ' (Switch to Hindi)' : ' (अंग्रेज़ी में देखें)'}</span>
+    </button>
+  )
+}
+
 export function ThemeButton({ label = false }) {
   const t = useTheme()
+  const tt = useT()
   const next = t === 'dark' ? 'light' : 'dark'
   return (
-    <button type="button" className="themebtn" onClick={() => setPrefs({ ...getPrefs(), theme: next })} aria-label={`Switch to ${next} mode`} title={`Switch to ${next} mode`}>
-      <span className="theme-ic" key={t}><Icon name={t === 'dark' ? 'sun' : 'moon'} /></span>{label && <span>{t === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+    <button type="button" className="themebtn" onClick={() => setPrefs({ ...getPrefs(), theme: next })} aria-label={tt(`Switch to ${next} mode`)} title={tt(`Switch to ${next} mode`)}>
+      <span className="theme-ic" key={t}><Icon name={t === 'dark' ? 'sun' : 'moon'} /></span>{label && <span>{tt(t === 'dark' ? 'Light mode' : 'Dark mode')}</span>}
     </button>
   )
 }
@@ -308,22 +324,24 @@ export function AreaField({ id, label, value, onChange, hint, placeholder, helpe
 
 /* "Don't know the floor area?": length x width of one floor, times the number of floors. */
 function AreaHelper({ unit, onUse }) {
+  const t = useT()
+  const hi = t.lang === 'hi'
   const [h, setH] = useState({ len: '', wid: '', floors: '1' })
-  const u = unit === 'ft2' ? 'feet' : 'metres'
+  const u = unit === 'ft2' ? (hi ? 'फ़ुट' : 'feet') : (hi ? 'मीटर' : 'metres')
   const one = Number(h.len) * Number(h.wid)
   const total = one * Number(h.floors)
   const m2 = unit === 'ft2' ? total / FT2 : total
   return (
     <details className="area-help">
-      <summary>Don’t know the floor area? Work it out</summary>
+      <summary>{t('Don’t know the floor area? Work it out')}</summary>
       <div className="ah-grid">
-        <label className="field"><span>Length of one floor ({u})</span><input type="number" min="0" inputMode="decimal" value={h.len} onChange={e => setH({ ...h, len: e.target.value })} /></label>
-        <label className="field"><span>Width ({u})</span><input type="number" min="0" inputMode="decimal" value={h.wid} onChange={e => setH({ ...h, wid: e.target.value })} /></label>
-        <label className="field"><span>Floors</span><input type="number" min="1" max="200" value={h.floors} onChange={e => setH({ ...h, floors: e.target.value })} /></label>
+        <label className="field"><span>{hi ? `एक मंज़िल की लंबाई (${u})` : `Length of one floor (${u})`}</span><input type="number" min="0" inputMode="decimal" value={h.len} onChange={e => setH({ ...h, len: e.target.value })} /></label>
+        <label className="field"><span>{hi ? `चौड़ाई (${u})` : `Width (${u})`}</span><input type="number" min="0" inputMode="decimal" value={h.wid} onChange={e => setH({ ...h, wid: e.target.value })} /></label>
+        <label className="field"><span>{t('Floors')}</span><input type="number" min="1" max="200" value={h.floors} onChange={e => setH({ ...h, floors: e.target.value })} /></label>
       </div>
       <div className="ah-out">
-        <span className="mute small">{total > 0 ? `${fmt(Number(h.len))} × ${fmt(Number(h.wid))} × ${fmt(Number(h.floors))} floors = ${fmt(total)} ${unit === 'ft2' ? 'ft²' : 'm²'}` : 'Pace it out or use a measuring tape. A rough number is fine.'}</span>
-        <button type="button" className="btn ghost sm" disabled={!(m2 >= 10)} onClick={() => onUse(m2)}>Use this</button>
+        <span className="mute small">{total > 0 ? `${fmt(Number(h.len))} × ${fmt(Number(h.wid))} × ${fmt(Number(h.floors))} ${hi ? 'मंज़िलें' : 'floors'} = ${fmt(total)} ${unit === 'ft2' ? 'ft²' : 'm²'}` : (hi ? 'कदमों से नापें या फ़ीता लें। मोटा अंदाज़ा भी चलेगा।' : 'Pace it out or use a measuring tape. A rough number is fine.')}</span>
+        <button type="button" className="btn ghost sm" disabled={!(m2 >= 10)} onClick={() => onUse(m2)}>{t('Use this')}</button>
       </div>
     </details>
   )
@@ -337,6 +355,14 @@ export function Sparkle({ color = 'var(--amber)' }) {
 }
 
 /* ---------- shimmering placeholders while data loads ---------- */
+/* A wizard step that slides in from the side you are moving towards. */
+export function StepSlide({ step, children }) {
+  const prev = useRef(step)
+  const dir = step >= prev.current ? 'fwd' : 'back'
+  useEffect(() => { prev.current = step }, [step])
+  return <div key={step} className={'step-in ' + dir}>{children}</div>
+}
+
 export function Skeleton({ rows = 3, height = '4.2rem' }) {
   return <div className="skel" role="status" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <div key={i} style={{ height }} />)}</div>
 }

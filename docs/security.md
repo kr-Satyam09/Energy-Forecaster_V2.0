@@ -46,6 +46,14 @@ Status of the backend against the 30-point audit list. "Tested" means an automat
 - **Feedback:** rating, actual kWh, comment. Used for training only if the user ticks the opt-in box.
 - Users can download all their data (`GET /api/account/export`) and delete their account with everything in it (`DELETE /api/account`).
 
+## Logs
+
+- One JSON line per API request: request ID, method, path, status and time taken. No query
+  strings, emails, place names, coordinates, cookies or IP addresses.
+- The HTTP client's own logs (which would contain weather URLs with coordinates) are turned down
+  to warnings only.
+- A test (`test_live_basics.py`) searches for a place and checks that the search, an IP address or a body never reach the log.
+
 ## Before going live
 
 - Set `MODEL_SHA256` on Render to the model file's hash, so a swapped model file is refused.

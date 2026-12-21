@@ -40,6 +40,12 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     const font = await p.evaluate(async () => { await document.fonts.ready; return { family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check('16px "Archivo Variable"') } })
     assert.ok(/Archivo/.test(font.family) && font.loaded, `Archivo font not in use: ${JSON.stringify(font)}`)
     await a11y(p, `landing (${scheme})`)
+    if (scheme === 'dark') {     // "try it now": a typical office in a city, no account
+      await p.click('.city-chips .chip:has-text("Dehradun")'); await p.waitForSelector('.teaser-result')
+      assert.match(await p.locator('.teaser-line').innerText(), /typical 1,000 m² office in Dehradun would use about [\d,]+ kWh/)
+      assert.equal(await p.locator('.teaser-result .bar, .teaser-result svg path').count() > 0, true)
+      await p.locator('#try').scrollIntoViewIfNeeded(); await a11y(p, 'landing teaser'); await p.screenshot({ path: path.join(SHOTS, '12-landing-teaser.png') })
+    }
     await p.goto(BASE + '/login'); await a11y(p, `sign-in (${scheme})`)
     await ctx.close()
   }
@@ -54,7 +60,8 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await d.screenshot({ path: path.join(SHOTS, '00-tour-last.png') })
     await d.click('.tour button:has-text("Start the demo")'); await d.waitForURL(/\/app$/)
     await d.waitForSelector('.demo-banner'); await d.waitForSelector('.demo-card')
-    assert.equal(await d.locator('.demo-card').count(), 4); await a11y(d, 'demo home')
+    assert.equal(await d.locator('.demo-card').count(), 4)
+    await d.waitForTimeout(1200); await a11y(d, 'demo home')     // after the one-time welcome has played
     await d.screenshot({ path: path.join(SHOTS, '00-demo-home.png') })
     await d.click('.demo-card:has-text("Check a forecast against the meter")'); await d.waitForURL(/\/app\/history\/\d+$/)
     await d.waitForSelector('.act-form')
@@ -92,6 +99,8 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.fill('#password', PW); await p.click('button:has-text("Create account")')
     await p.waitForURL(/\/app\/history$/)         // returns to the page you first asked for
     await p.click('.side nav a[href="/app"]'); await p.waitForSelector('.hello')
+    assert.equal(await p.locator('.page.welcome .hello-watt').count(), 1, 'first visit after sign-in plays the welcome')
+    await p.waitForTimeout(1600); await shot('01-welcome')
   })
   await step('home: four tasks and "not sure which one?"', async () => {
     assert.equal(await p.locator('.task').count(), 4)
@@ -113,6 +122,22 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('.bill-head'); await p.fill('.tariff input >> nth=0', '8')
     assert.match(await p.locator('.bill-big b').innerText(), /^₹[\d,]+$/)
     await a11y(p, 'forecast result'); await shot('02-forecast')
+  })
+  await step('show in rupees, and a clean printable page', async () => {
+    await p.locator('.res-tools').scrollIntoViewIfNeeded()
+    await p.click('.show-switch button:has-text("₹")')
+    assert.match(await p.locator('.kpi.main b').innerText(), /^₹[\d,]+$/)
+    assert.equal(await p.locator('.res-tools button:has-text("Print or save as PDF")').count(), 1)
+    await p.waitForTimeout(1500)                     // let the numbers finish counting
+    await p.emulateMedia({ media: 'print' })
+    assert.equal(await p.locator('.side').isVisible(), false, 'menu hidden on paper')
+    assert.equal(await p.locator('.print-head').isVisible(), true, 'title and date shown on paper')
+    assert.equal(await p.locator('.feedback').isVisible(), false)
+    await p.pdf({ path: path.join(SHOTS, '13-forecast-print.pdf'), format: 'A4' })
+    await p.emulateMedia({ media: 'screen' })
+    assert.equal(await p.locator('.print-head').isVisible(), false)
+    await p.click('.show-switch button:has-text("Units")')
+    assert.match(await p.locator('.kpi.main b').innerText(), /kWh/)
   })
   await step('area in square feet is sent as square metres', async () => {
     await p.click('.side a[href="/app/plan"]'); await p.click('.cat:has-text("Education")')
@@ -160,6 +185,17 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('profile avatar and settings', async () => {
     await p.click('.side nav a[href="/app/profile"]'); await p.click('.avpick >> nth=3'); await p.click('text=Save profile'); await p.waitForSelector('.toast')
     await p.click('.side a[href="/app/settings"]'); await a11y(p, 'settings'); await shot('06-settings')
+  })
+  await step('हिंदी: menus, home and questions switch, then back to English', async () => {
+    await p.click('.side-prefs button:has(.lang-ic)'); await p.waitForSelector('html[lang=hi]')
+    assert.equal(await p.locator('.side nav a[href="/app"]').innerText(), 'होम')
+    await p.click('.side nav a[href="/app"]'); await p.waitForSelector('.hello')
+    assert.match(await p.locator('.tasks-wrap h2').innerText(), /आप क्या करना चाहेंगे/)
+    await a11y(p, 'home in Hindi'); await shot('14-home-hindi')
+    await p.click('.side a[href="/app/forecast"]'); assert.match(await p.locator('.step-card h2').first().innerText(), /इमारत/)
+    await shot('15-forecast-hindi')
+    await p.click('.side-prefs button:has(.lang-ic)'); await p.waitForSelector('html[lang=en]')
+    await p.click('.side a[href="/app/settings"]')
   })
   await step('change password, then sign in with the new one', async () => {
     await p.fill('#cur', PW); await p.fill('#npw', PW2); await p.click('button:has-text("Change password")'); await p.waitForSelector('.toast')

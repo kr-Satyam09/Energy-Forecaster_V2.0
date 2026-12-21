@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import Watt from './components/Watt.jsx'
 import { useAuth } from './auth.jsx'
 import { api } from './api.js'
-import { Avatar, Icon, Logo, ThemeButton } from './components/ui.jsx'
+import { useT } from './i18n.js'
+import { Avatar, Icon, LangButton, Logo, ThemeButton } from './components/ui.jsx'
 import './app.css'
 
 import Landing from './pages/Landing.jsx'
@@ -52,6 +53,7 @@ function RequireAuth({ children }) {
 
 // Shown on every page of a demo: what it is, and the way to keep your work.
 function DemoBanner({ onLeave }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const toRegister = async () => {       // signing out deletes the demo, then the sign-up page opens
     setBusy(true)
@@ -60,15 +62,16 @@ function DemoBanner({ onLeave }) {
   return (
     <div className="demo-banner" role="status">
       <Icon name="info" size={18} />
-      <span><b>You’re trying the demo.</b> Everything works, but nothing is kept: it’s deleted when you sign out or after 24 hours.</span>
-      <span className="cta"><button type="button" className="btn primary sm" onClick={toRegister} disabled={busy}>Create a free account</button>
-        <button type="button" className="btn ghost sm" onClick={onLeave}>Leave the demo</button></span>
+      <span><b>{t('You’re trying the demo.')}</b> {t('Everything works, but nothing is kept: it’s deleted when you sign out or after 24 hours.')}</span>
+      <span className="cta"><button type="button" className="btn primary sm" onClick={toRegister} disabled={busy}>{t('Create a free account')}</button>
+        <button type="button" className="btn ghost sm" onClick={onLeave}>{t('Leave the demo')}</button></span>
     </div>
   )
 }
 
 // Phones: four main places and a "More" sheet for the rest.
 function TabBar({ user, onSignOut }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   useEffect(() => setOpen(false), [loc.pathname])
@@ -84,19 +87,20 @@ function TabBar({ user, onSignOut }) {
     {open && <div className="sheet-bg" onClick={() => setOpen(false)} />}
     {open && <div className="sheet" role="dialog" aria-modal="true" aria-label="More">
       <div className="sheet-grip" aria-hidden="true" />
-      {more.map(n => <NavLink key={n.to} to={n.to} className="sheet-link" onClick={() => setOpen(false)}><Icon name={n.icon} /><span>{n.label}</span></NavLink>)}
-      <NavLink to="/app/settings" className="sheet-link" onClick={() => setOpen(false)}><Icon name="gear" /><span>Settings</span></NavLink>
+      {more.map(n => <NavLink key={n.to} to={n.to} className="sheet-link" onClick={() => setOpen(false)}><Icon name={n.icon} /><span>{t(n.label)}</span></NavLink>)}
+      <NavLink to="/app/settings" className="sheet-link" onClick={() => setOpen(false)}><Icon name="gear" /><span>{t('Settings')}</span></NavLink>
       {user.role === 'admin' && <NavLink to="/app/admin" className="sheet-link" onClick={() => setOpen(false)}><Icon name="shield" /><span>Admin</span></NavLink>}
-      <div className="sheet-row"><ThemeButton label /><button className="sheet-link as-btn" onClick={onSignOut}><Icon name="out" /><span>Sign out</span></button></div>
+      <div className="sheet-row"><ThemeButton label /><LangButton className="sheet-link as-btn" /><button className="sheet-link as-btn" onClick={onSignOut}><Icon name="out" /><span>{t('Sign out')}</span></button></div>
     </div>}
     <nav className="tabbar" aria-label="Main">
-      {NAV.filter(n => n.tab).map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{n.tab}</span></NavLink>)}
-      <button type="button" className={'tab-more' + (inMore || open ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name={open ? 'close' : 'more'} size={22} /><span>More</span></button>
+      {NAV.filter(n => n.tab).map(n => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} size={22} /><span>{t(n.tab)}</span></NavLink>)}
+      <button type="button" className={'tab-more' + (inMore || open ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name={open ? 'close' : 'more'} size={22} /><span>{t('More')}</span></button>
     </nav>
   </>
 }
 
 function AppShell() {
+  const t = useT()
   const { user, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
@@ -114,18 +118,19 @@ function AppShell() {
         <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
         <nav ref={navRef} className="side-nav">
           <span className="side-ind" aria-hidden="true" />
-          {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end} className="side-link"><Icon name={n.icon} /><span>{n.label}</span></NavLink>)}
-          <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>Settings</span></NavLink>
+          {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end} className="side-link"><Icon name={n.icon} /><span>{t(n.label)}</span></NavLink>)}
+          <NavLink to="/app/settings" className="side-link"><Icon name="gear" /><span>{t('Settings')}</span></NavLink>
           {user.role === 'admin' && <NavLink to="/app/admin" className="side-link"><Icon name="shield" /><span>Admin</span></NavLink>}
         </nav>
         <div className="side-foot">
-          <ThemeButton label />
-          <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.is_demo ? 'Deleted after 24 hours' : user.email}</small></span></NavLink>
-          <button className="side-link as-btn" onClick={logout}><Icon name="out" /><span>Sign out</span></button>
+          <div className="side-prefs"><ThemeButton label /><LangButton className="side-link as-btn" /></div>
+          <NavLink to="/app/profile" className="side-user"><Avatar user={user} size={38} /><span><b>{name}</b><small className="mute">{user.is_demo ? t('Deleted after 24 hours') : user.email}</small></span></NavLink>
+          <button className="side-link as-btn" onClick={logout}><Icon name="out" /><span>{t('Sign out')}</span></button>
         </div>
       </aside>
       <header className="topbar">
         <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
+        <LangButton className="iconbtn langbtn-sm" />
         <ThemeButton />
         {user.role === 'admin' && <NavLink to="/app/admin" className="iconbtn" aria-label="Admin"><Icon name="shield" /></NavLink>}
         <NavLink to="/app/settings" className="iconbtn" aria-label="Settings"><Icon name="gear" /></NavLink>

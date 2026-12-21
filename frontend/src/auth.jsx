@@ -24,7 +24,7 @@ export function AuthProvider({ children }) {
   // "Try the demo": a temporary account with no email or password, deleted after 24 hours or at sign-out.
   const startDemo = async () => setUser(await api('/api/auth/demo', { method: 'POST' }))
   // A full reload after signing out: no redirect race, and nothing from the session stays in memory.
-  const logout = async () => { try { await api('/api/auth/logout', { method: 'POST' }) } finally { window.location.assign('/') } }
+  const logout = async () => { try { await api('/api/auth/logout', { method: 'POST' }) } finally { try { sessionStorage.removeItem('ef-welcomed') } catch { /* private mode */ } window.location.assign('/') } }
 
   return <Ctx.Provider value={{ user, setUser, meta, refresh, login, register, logout, startDemo }}>{children}</Ctx.Provider>
 }

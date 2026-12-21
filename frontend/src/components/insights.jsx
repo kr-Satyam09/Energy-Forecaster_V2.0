@@ -112,7 +112,7 @@ function HourChart({ vals, lo, hi, max, at, onHover }) {
   const ticks = [0, 0.5, 1].map(k => max * k)
   return (
     <div ref={box} className="chart hchart" onMouseLeave={() => onHover(null)}>
-      <svg width={w} height={h} aria-hidden="true">
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
         <defs><linearGradient id="hbandg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--cyan)" stopOpacity=".26" /><stop offset="1" stopColor="var(--cyan)" stopOpacity=".05" /></linearGradient></defs>
         {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
           <text x={pl - 6} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t, t < 10 && t > 0 ? 1 : 0)}</text></g>)}

@@ -24,7 +24,46 @@ function messageFrom(body, status) {
   return 'Something went wrong. Please try again.'
 }
 
-export async function api(path, { method = 'GET', body, retry = true } = {}) {
+// The free server sleeps after 15 idle minutes. While it wakes, the host answers with its own
+// HTML page (or a 502/503/504) instead of our JSON, so the request never reached our code and is
+// safe to send again. We tell the app (the "Waking up" notice) and retry for up to 90 seconds.
+// A request that is merely slow (over 4 seconds) also shows the notice until it finishes.
+export const timing = { limit: 90_000, slow: 4_000, first: 2_000, max: 8_000 } // changed only by tests
+let waiting = 0
+function waking(on) {
+  waiting = Math.max(0, waiting + (on ? 1 : -1))
+  window.dispatchEvent(new CustomEvent('ef-waking', { detail: waiting > 0 }))
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const notOurs = res => !(res.headers.get('content-type') || '').includes('application/json') && (res.status >= 502 || res.ok)
+
+export async function api(path, opts = {}) {
+  const started = Date.now()
+  let shown = false
+  const timer = setTimeout(() => { shown = true; waking(true) }, timing.slow)
+  try {
+    for (let wait = timing.first; ; wait = Math.min(wait * 1.5, timing.max)) {
+      try {
+        return await once(path, opts)
+      } catch (e) {
+        const asleep = e instanceof Asleep || e instanceof TypeError // TypeError: network error while the host restarts
+        if (!asleep || Date.now() - started > timing.limit) {
+          if (asleep) throw new ApiError(503, 'The server is not answering. Check your internet and try again in a minute.')
+          throw e
+        }
+        if (!shown) { shown = true; waking(true) }
+        await sleep(wait)
+      }
+    }
+  } finally {
+    clearTimeout(timer)
+    if (shown) waking(false)
+  }
+}
+
+class Asleep extends Error {}
+
+async function once(path, { method = 'GET', body, retry = true } = {}) {
   const unsafe = method !== 'GET'
   if (unsafe) await ensureCsrf()
   const res = await fetch(path, {
@@ -32,11 +71,12 @@ export async function api(path, { method = 'GET', body, retry = true } = {}) {
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(unsafe ? { 'X-CSRF-Token': csrfToken() } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
+  if (notOurs(res) && res.status !== 204) throw new Asleep()
   let data = null
   try { data = await res.json() } catch { /* empty body */ }
   if (res.status === 403 && unsafe && retry && /Security token/.test(data?.detail || '')) {
     await ensureCsrf(true)
-    return api(path, { method, body, retry: false })
+    return once(path, { method, body, retry: false })
   }
   if (!res.ok) throw new ApiError(res.status, messageFrom(data, res.status))
   return data

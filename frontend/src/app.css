@@ -658,3 +658,140 @@ input.shake{animation:shake .45s ease-in-out;border-color:var(--danger)}
 .hello .page-title{overflow-wrap:anywhere}
 @media(max-width:560px){.hello-tour{order:3;margin-left:0}.tasks-wrap .sec-head .small{display:none}.task{padding:.9rem;gap:.8rem}.task .mode-ic{width:2.6rem;height:2.6rem}}
 .row2.top,.row3.top{align-items:start}
+
+/* ---------- English / हिंदी ---------- */
+:lang(hi) body,:lang(hi) .btn,:lang(hi) input,:lang(hi) select,:lang(hi) textarea{font-family:'Archivo Variable',Archivo,'Nirmala UI','Noto Sans Devanagari','Mangal',system-ui,sans-serif}
+:lang(hi) body{line-height:1.7}
+:lang(hi) .page-title,:lang(hi) h1,:lang(hi) h2{line-height:1.35;letter-spacing:0}
+.langbtn{display:inline-flex;align-items:center;gap:.45rem;min-height:2.6rem;padding:0 .8rem;border-radius:999px;border:1px solid var(--line2);background:var(--tile);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.langbtn:hover{border-color:var(--amber)}
+.lang-ic{display:inline-grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:6px;background:var(--panel2);font-weight:700;font-size:.875rem;color:var(--amber)}
+.langbtn-sm{width:auto;padding:0 .5rem}
+.langbtn-sm .lang-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.side-prefs{display:grid;gap:.25rem}
+.side-prefs .side-link .lang-ic{width:1.25rem;height:1.25rem;font-size:.8rem}
+.sheet-row{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:380px){.sheet-row{grid-template-columns:1fr 1fr}}
+.cat-hi{font-weight:500;color:var(--mute)}
+
+/* ---------- result tools: units or rupees, print ---------- */
+.res-tools{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.show-switch{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.switch.sm button{min-height:2.2rem;padding:0 .9rem;font-size:.875rem}
+.switch button:disabled{opacity:.45;cursor:not-allowed}
+.print-head,.print-foot{display:none}
+
+@media print{
+  :root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;
+    --bg:#FFFFFF; --bg2:#FFFFFF; --panel:#FFFFFF; --panel2:#F1F4F8; --line:#DDE3EA; --line2:#C9D3DF;
+    --amber:#B86A00; --ember:#D9541E; --cyan:#0A7A83; --ink:#0E1726; --mute:#4A5768; --danger:#C0392B;
+    --field:#FFFFFF; --sunken:#F1F4F8; --tile:#FFFFFF; --side-a:#FFFFFF; --hero2:#FFFFFF;
+    --glass:#FFFFFF; --floater:#FFFFFF; --ink2:#334155; --danger-line:#F0C4C0;
+    --wire-on:#E0B46A; --wire-out:#7FC9CE; --shadow:transparent}
+  @page{margin:14mm}
+  body{background:#fff!important;color:#0E1726;font-size:11pt}
+  .side,.topbar,.tabbar,.sheet,.sheet-bg,.fb-done,.skip,.demo-banner,.res-tools,.page-head,.fb,.feedback,.act-form,.bill .tariff,.bill-head button,
+  .tour-bg,.toast,.notice.tip,.chooser,.ctip,.sparkle,.spark-anchor svg,.reasons .btn,.actuals .sec-head button{display:none!important}
+  .shell{display:block}
+  .main{padding:0!important;max-width:none}
+  .card,.kpi,.story{break-inside:avoid;box-shadow:none!important;border:1px solid #DDE3EA!important;background:#fff!important}
+  .result{gap:10pt}
+  .print-head{display:flex;align-items:center;gap:12pt;padding-bottom:8pt;margin-bottom:6pt;border-bottom:2px solid #B86A00}
+  .print-head div{display:grid;line-height:1.3}
+  .print-head b{font-size:16pt}
+  .print-head small{color:#4A5768}
+  .print-foot{display:block;margin-top:10pt;padding-top:6pt;border-top:1px solid #DDE3EA;font-size:9pt;color:#4A5768}
+  *{animation:none!important;transition:none!important}
+  .draw{stroke-dashoffset:0!important}
+  .card svg[viewBox]:not([data-icon]){max-width:100%;height:auto}
+  .bill .btn,.actuals:not(:has(.act-sum)),.daylist-hint{display:none!important}
+  a{color:inherit;text-decoration:none}
+}
+
+/* ---------- waking-up notice (free server asleep) ---------- */
+.waking{position:fixed;z-index:80;left:50%;bottom:1.2rem;transform:translateX(-50%);width:min(30rem,calc(100% - 1.5rem));
+  display:flex;gap:.9rem;align-items:center;padding:.9rem 1.1rem;border-radius:var(--r-md);
+  background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line2);box-shadow:0 18px 40px -18px var(--shadow);
+  animation:waking-in .45s var(--ease) both}
+.waking b{display:block}
+.waking-bar{display:block;height:4px;margin-top:.55rem;border-radius:4px;background:var(--sunken);overflow:hidden}
+.waking-bar i{display:block;height:100%;width:40%;border-radius:4px;background:linear-gradient(90deg,var(--amber),var(--ember));animation:waking-slide 1.6s ease-in-out infinite}
+@keyframes waking-in{from{opacity:0;transform:translate(-50%,1rem)}}
+@keyframes waking-slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@media (max-width:760px){.waking{bottom:5.2rem}}
+
+/* ---------- landing: try it now ---------- */
+.teaser{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(1.5rem,4vw,3.5rem);align-items:start}
+.teaser-copy{display:grid;gap:1.1rem;align-content:start;position:sticky;top:1.5rem}
+.city-chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.teaser-search{max-width:26rem}
+.teaser-out{position:relative;padding:1.4rem;min-height:18rem;display:grid;align-content:start;gap:1rem}
+.teaser-watt{position:absolute;top:-1.6rem;right:1.2rem}
+.teaser-empty{align-self:center;justify-self:center;text-align:center;margin-top:5rem;max-width:22ch}
+.teaser-result{display:grid;gap:1rem}
+.teaser-line{font-size:1.125rem;max-width:52ch;padding-right:4.5rem}
+.teaser-line b{color:var(--amber)}
+.teaser-result .cta{margin-top:.2rem}
+@media(max-width:960px){.teaser{grid-template-columns:minmax(0,1fr)}.teaser-copy{position:static}}
+
+/* ---------- motion through the app (calm mode and "reduce motion" switch all of it off) ---------- */
+/* Welcome after signing in: one orchestrated moment, played once per tab */
+.welcome>*{animation:rise .6s var(--ease) both;animation-delay:.9s}
+.welcome>.hello{animation:none}
+.welcome .hello-av{animation:pop .5s var(--ease) both}
+.welcome .hello-name p{animation:rise .5s var(--ease) .15s both}
+.welcome .hello-name h1{animation:wipe .7s var(--ease) .25s both}
+.hello-name{position:relative}
+.hello-line{display:block;width:100%;height:.6rem;margin-top:.15rem;overflow:visible}
+.hello-line path{fill:none;stroke:var(--amber);stroke-width:3;stroke-linecap:round;animation-duration:.8s;animation-delay:.75s}
+.hello-watt{display:flex;align-items:center;gap:.8rem;animation:pop .55s var(--ease) .45s both}
+.hello-say{animation:rise .4s var(--ease) .9s both}
+.welcome .tasks>*{animation:rise .55s var(--ease) both}
+.welcome .tasks>*:nth-child(1){animation-delay:.6s}
+.welcome .tasks>*:nth-child(2){animation-delay:.7s}
+.welcome .tasks>*:nth-child(3){animation-delay:.8s}
+.welcome .tasks>*:nth-child(4){animation-delay:.9s}
+.welcome .tasks>*:nth-child(n+5){animation-delay:1s}
+.welcome .tasks .mode-ic{animation:pop .45s var(--ease) both;animation-delay:inherit}
+.welcome>.tasks-wrap{animation:none}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0);opacity:.2}to{clip-path:inset(0 0 0 0);opacity:1}}
+@media(max-width:760px){.hello-say{display:none}.hello-watt{order:2}}
+
+/* Wizard steps slide in from the direction you are going */
+.step-in{display:grid;gap:1.2rem}
+.step-in.fwd{animation:step-fwd .35s var(--ease) both}
+.step-in.back{animation:step-back .35s var(--ease) both}
+@keyframes step-fwd{from{opacity:0;transform:translateX(22px)}}
+@keyframes step-back{from{opacity:0;transform:translateX(-22px)}}
+.stepper .now .sn{animation:pop .35s var(--ease)}
+.stepper .done .sn svg{animation:pop .35s var(--ease)}
+
+/* A choice answers with a small pop */
+.cat[aria-checked=true],.choice[aria-checked=true],.chip[aria-pressed=true]{animation:choose .32s var(--ease)}
+@keyframes choose{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:none}}
+.btn:active:not(:disabled),.chip:active,.cat:active,.choice:active{transform:scale(.97)}
+.chip,.choice{transition:border-color .2s,background .2s,transform .15s var(--ease)}
+
+/* Results arrive in order: headline numbers, then Watt's summary line by line */
+.reveal>*{animation:rise .55s var(--ease) both}
+.reveal>*:nth-child(2){animation-delay:.08s}.reveal>*:nth-child(3){animation-delay:.16s}.reveal>*:nth-child(n+4){animation-delay:.24s}
+.result .kpis>*{animation:rise .5s var(--ease) both}
+.result .kpis>*:nth-child(1){animation-delay:.1s}
+.result .kpis>*:nth-child(2){animation-delay:.18s}
+.result .kpis>*:nth-child(3){animation-delay:.26s}
+.result .kpis>*:nth-child(4){animation-delay:.34s}
+.story-watt{animation:pop .5s var(--ease) .2s both}
+.story-text>*{animation:rise .45s var(--ease) both}
+.story-text>*:nth-child(2){animation-delay:.25s}
+.story-text>*:nth-child(3){animation-delay:.45s}
+.story-text>*:nth-child(4){animation-delay:.65s}
+.story-text>*:nth-child(n+5){animation-delay:.85s}
+
+/* Lists come in one row at a time; the active phone tab hops */
+.hist>*{animation:rise .45s var(--ease) both}
+.hist>*:nth-child(2){animation-delay:.05s}.hist>*:nth-child(3){animation-delay:.1s}.hist>*:nth-child(4){animation-delay:.15s}.hist>*:nth-child(n+5){animation-delay:.2s}
+.tabbar a.active svg{animation:hop .4s var(--ease)}
+.welcome .tasks-wrap>.sec-head{animation:rise .5s var(--ease) .5s both}
+.welcome .tasks-wrap>:not(.tasks):not(.sec-head){animation:rise .5s var(--ease) 1s both}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
