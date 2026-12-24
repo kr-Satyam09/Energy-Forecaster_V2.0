@@ -97,3 +97,29 @@ def test_home_model_file_holds_no_household_data():
     for t, seasons in m.typical.items():
         for s, v in seasons.items():
             assert set(v) == {"p10", "p50", "p90", "n"} and v["n"] >= 3, (t, s)   # percentiles of several homes only
+
+
+FULL = {"ac": 0, "geyser": 0, "immersion": 1, "cooler": 1, "fan": 3, "light": 8, "fridge": 1, "tv": 1,
+        "washer": 1, "iron": 1, "inverter": 1, "pump": 0, "laptop": 1, "heater": 0, "people": 4}
+
+
+def test_every_appliance_counts_in_the_second_opinion(client):
+    register(client)
+    out = client.post("/api/forecast", json=home_body(home=FULL)).json()
+    assert out["home_type"] == "water_heater"                     # an immersion rod heats water like a geyser
+    chk = out["appliance_check"]
+    names = {i["kind"] for i in chk["items"]}
+    assert {"fan", "light", "fridge", "tv", "iron", "inverter", "laptop"} <= names
+    assert chk["kwh_month"] == pytest.approx(sum(i["kwh_month"] for i in chk["items"]), abs=0.5)
+    assert 20 < chk["kwh_month"] < 400
+
+
+def test_a_room_heater_adds_units_on_cold_days_only(client, monkeypatch):
+    register(client)
+    monkeypatch.setattr(W, "daily_weather", fake_weather(8.0))       # cold
+    base = client.post("/api/forecast", json=home_body(home=FULL)).json()
+    warm = client.post("/api/forecast", json=home_body(home={**FULL, "heater": 1})).json()
+    assert warm["heater_kwh"] == pytest.approx(2.0 * 4 * 7, rel=0.01)  # 2 kW x 4 h x 7 cold days
+    assert warm["total_kwh"] == pytest.approx(base["total_kwh"] + warm["heater_kwh"], abs=0.5)
+    monkeypatch.setattr(W, "daily_weather", fake_weather(26.0))      # warm: no heater use
+    assert client.post("/api/forecast", json=home_body(home={**FULL, "heater": 1})).json()["heater_kwh"] == 0

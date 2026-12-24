@@ -3,9 +3,9 @@ One table of daily electricity use for Indian homes, from two open datasets:
 
   eMARC (Prayas Energy Group): whole-home meters in 116 homes in Maharashtra and Uttar Pradesh,
     2018-2020, with the home's type (basic / geyser but no AC / with AC).
-    https://doi.org/10.7910/DVN/YJ5SP1
+    Processed data on Harvard Dataverse; about the project: https://prayaspune.org/peg/about-emarc
   IIT Bombay (SEIL): 39 three-bedroom flats in one building in Powai, Mumbai, hourly, 2016-2018.
-    Mammen et al., "Want to Reduce Energy Consumption, Whom should we call?", ACM e-Energy 2018.
+    Hourly data shared on figshare: https://figshare.com/s/a4aedbe2ae2aadc5618b
     The flats' appliances are not published, so their type is "unknown".
 
 Cleaning (the same rules for both):

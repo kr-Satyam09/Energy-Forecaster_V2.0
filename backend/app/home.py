@@ -21,6 +21,7 @@ from .predictor import humidity
 
 SEASON = {12: "winter", 1: "winter", 2: "winter", 3: "summer", 4: "summer", 5: "summer", 6: "summer",
           7: "monsoon", 8: "monsoon", 9: "monsoon", 10: "monsoon", 11: "winter"}
+HEATER_KW = 2.0
 TYPE_LABEL = {"basic": "a home without AC or geyser", "water_heater": "a home with a geyser",
               "ac": "a home with AC"}
 
@@ -52,7 +53,8 @@ class HomeModel:
         return np.exp(self.model.predict(x[self.features]))
 
     def forecast(self, htype: str, weather: pd.DataFrame, ref_weather: pd.DataFrame,
-                 bill_kwh: float | None = None, bill_days: int | None = None, readings=None) -> dict:
+                 bill_kwh: float | None = None, bill_days: int | None = None, readings=None,
+                 heaters: int = 0) -> dict:
         ratio = self._ratio(htype, weather, ref_weather)
         warnings = []
         if readings is not None:
@@ -69,6 +71,15 @@ class HomeModel:
             warnings.append(f"That is about {level:,.0f} units a day, a lot for one home. Check the bill's units and dates.")
         mid = level * ratio
         low, high = mid * band[0], mid * band[1]
+        # a room heater: not in the training homes' labels, so added from its power and the cold.
+        # 2 kW each, for up to 4 hours on days averaging 10 °C or colder, none above 18 °C.
+        heat = np.zeros(len(mid))
+        if heaters:
+            hours = 4 * np.clip((18 - weather["temp_mean"].to_numpy()) / 8, 0, 1)
+            heat = heaters * HEATER_KW * hours
+            mid, low, high = mid + heat, low + heat, high + heat
+            if heat.sum() > 0:
+                warnings.append(f"Includes about {heat.sum():,.0f} units for your room heater on the colder days.")
         days = [{
             "date": pd.Timestamp(d).date().isoformat(), "kwh": round(float(m), 1), "low": round(float(lo), 1),
             "high": round(float(hi), 1), "temp_mean": round(float(t), 1), "temp_min": round(float(tn), 1),
@@ -80,5 +91,5 @@ class HomeModel:
             "confidence": "normal", "days": days,
             "total_kwh": round(float(mid.sum()), 1),
             "total_low": round(float(low.sum()), 1), "total_high": round(float(high.sum()), 1),
-            "warnings": warnings, "hourly": self.hourly.get(htype),
+            "warnings": warnings, "hourly": self.hourly.get(htype), "heater_kwh": round(float(heat.sum()), 1),
         }

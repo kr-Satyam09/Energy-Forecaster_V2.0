@@ -6,7 +6,7 @@ For each home, each month with at least 20 days of readings is scaled to a full 
 median month per season is then one data point, so homes with many months don't count more. The
 output is percentiles only (no household's data), written to models/household_norms.json.
 
-Data: Prayas (Energy Group), eMARC processed data, Harvard Dataverse, https://doi.org/10.7910/DVN/YJ5SP1
+Data: Prayas (Energy Group), eMARC processed data, Harvard Dataverse (about: https://prayaspune.org/peg/about-emarc)
 The raw files stay in data/ (gitignored); they are never committed or shared.
 
 Run from the repo folder:
@@ -48,7 +48,7 @@ def main():
     per_home = m.groupby(["type", "season", "household_id"])["kwh_month"].median().reset_index()
 
     out = {"source": "Prayas (Energy Group), eMARC whole-home meters, Maharashtra and Uttar Pradesh, 2018-2020",
-           "source_url": "https://doi.org/10.7910/DVN/YJ5SP1",
+           "source_url": "https://prayaspune.org/peg/about-emarc",
            "unit": "kWh per month (30.4 days)",
            "season_of_month": {str(k): v for k, v in SEASON.items()},
            "homes": int(m["household_id"].nunique()), "home_months": int(len(m)),

@@ -187,6 +187,28 @@ function ActualsCard({ r, cmp, onSaved }) {
 }
 
 /* ---------- forecast result ---------- */
+/* Homes: the person's appliance list added up (appliance planner maths), beside the model's forecast. */
+function ApplianceCheck({ c, perDay }) {
+  const t = useT()
+  if (!c || !c.items?.length) return null
+  const max = c.items[0].kwh_month
+  const far = perDay > 0 && (c.kwh_day / perDay > 1.6 || perDay / c.kwh_day > 1.6)
+  return (
+    <div className="card appl-check">
+      <h3>{t('Your appliances add up to')} {units(c.kwh_month)} {t('units a month')}</h3>
+      <p className="mute">{t('About')} {units(c.kwh_day)} {t('a day, using ordinary sizes and hours for each appliance. The forecast says about')} {units(perDay)} {t('a day, from real homes like yours and the weather.')}</p>
+      <ul className="ac-list">
+        {c.items.slice(0, 8).map(i => (
+          <li key={i.kind}><span>{t(i.name)}{i.qty > 1 ? ` × ${i.qty}` : ''}</span>
+            <span className="ac-bar" aria-hidden="true"><i style={{ width: `${(i.kwh_month / max) * 100}%` }} /></span>
+            <b>{units(i.kwh_month)}</b></li>))}
+      </ul>
+      {far && <p className="notice tip">{t('These two differ a lot. Your hours of use may be unusual: add a recent bill and the forecast will follow your home.')}</p>}
+      <p className="mute small">{t('Want to change sizes, star ratings or hours? Use the appliance planner.')}</p>
+    </div>
+  )
+}
+
 export function ForecastResult({ r }) {
   const [tf, , ready] = useTariff()
   const m = useMoney(r.total_kwh, ready ? periodBill(r.total_kwh, r.days.length, tf).total : null)
@@ -217,6 +239,7 @@ export function ForecastResult({ r }) {
         <div className="kpi"><span>Busiest day</span><b><Val kwh={peak.kwh} m={m} /></b><em className="mute">{dname(peak.date)}</em></div>
       </div>
       <div className="card"><DailyChart days={r.days} actuals={actuals} /><p className="mute small">Line: most likely value. Shaded area: the range we expect 8 times out of 10.{Object.keys(actuals).length ? ' Amber diamonds: what the meter read.' : ''}</p></div>
+      {r.category === 'Home' && <ApplianceCheck c={r.appliance_check} perDay={r.total_kwh / r.days.length} />}
       {r.forecast_id && <ActualsCard r={{ ...r, actuals }} cmp={cmp} onSaved={out => { setCmp(out.comparison); setActuals(out.actuals) }} />}
       <Notices items={r.warnings} />
       <p className="weather-note mute small"><Icon name="info" size={16} /> Temperature and humidity{r.location ? ` for ${r.location.split(',')[0]}` : ''} were fetched automatically for each day, so you don’t need to enter them. Pick a day to see its hours.</p>

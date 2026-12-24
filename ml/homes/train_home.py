@@ -63,10 +63,19 @@ def add_features(d: pd.DataFrame, weather: bool) -> pd.DataFrame:
     for t in TYPES:
         d[f"is_{t}"] = (d["type"] == t).astype(int)
     if weather:
+        # "warmer than the last month?": compare with the place's own weather over the 30 days
+        # before (every calendar day, whether or not this home's meter had data that day)
         d["cdd"] = (d["temp_mean"] - COMFORT_C).clip(lower=0)
-        for c in ["temp_max", "temp_mean", "dew_mean", "cdd"]:
-            past = g.apply(lambda x, c=c: x.set_index("date")[c].shift(1).rolling(f"{HIST}D", min_periods=20).mean().values)
-            d[f"{c}_d"] = d[c] - np.concatenate(past.values)        # warmer than the last month?
+        w = pd.concat([pd.read_csv(os.path.join(WX, f"weather_{p}.csv"), parse_dates=["date"]).assign(place=p)
+                       for p in d["place"].unique()])
+        w["cdd"] = (w["temp_mean"] - COMFORT_C).clip(lower=0)
+        cols = ["temp_max", "temp_mean", "dew_mean", "cdd"]
+        ref = (w.sort_values("date").set_index("date").groupby("place")[cols]
+               .apply(lambda x: x.shift(1).rolling(f"{HIST}D", min_periods=20).mean()).reset_index())
+        ref = ref.rename(columns={c: f"{c}_ref" for c in cols})
+        d = d.merge(ref, on=["place", "date"], how="left")
+        for c in cols:
+            d[f"{c}_d"] = d[c] - d[f"{c}_ref"]
     return d
 
 
@@ -125,6 +134,10 @@ def evaluate(d, feats, folds=5):
             if len(hist) < 20 or len(fut) < 10:
                 continue
             level = hist["kwh"].mean()                                  # what a 30-day bill tells us
+            if "cdd" in feats:   # as in the app: compare each forecast day with the bill's month
+                fut = fut.copy()
+                for c in ["temp_max", "temp_mean", "dew_mean", "cdd"]:
+                    fut[f"{c}_d"] = fut[c] - hist[c].mean()
             ratio = np.exp(model.predict(fut[feats].assign(level=level)[feats]))
             # without a bill: the typical level for this type and season (from other homes only)
             ttype = x["type"].iloc[0]

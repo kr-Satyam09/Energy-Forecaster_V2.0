@@ -41,7 +41,8 @@ export default function SizeField({ category, value, onChange, idPrefix = 'area'
   const set = SET_FOR[category]
   const s = ROOMSETS[set]
   const v = value || {}
-  const mode = s ? (v.mode || 'rooms') : 'area'
+  // homes: people know their rooms; offices, schools and shops: people usually know (or plan) the area
+  const mode = s ? (v.mode || (set === 'home' ? 'rooms' : 'area')) : 'area'
   const counts = v.counts && v.set === set ? v.counts : s?.start
   const size = v.size || 'typical'
   const m2 = useMemo(() => (s ? roomsArea(set, counts, size) : 0), [s, set, counts, size])

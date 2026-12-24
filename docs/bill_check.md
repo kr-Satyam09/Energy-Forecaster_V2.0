@@ -19,7 +19,7 @@ Everything is compared per day, so one-month and two-month bills compare fairly.
   bill's days fall in each season. "Normal" means between the 25th and 75th percentile; "a bit high"
   up to the 90th; "high" above it.
 
-Data: Prayas (Energy Group), eMARC processed data, Harvard Dataverse, https://doi.org/10.7910/DVN/YJ5SP1.
+Data: Prayas (Energy Group), eMARC processed data, Harvard Dataverse (about: https://prayaspune.org/peg/about-emarc).
 The raw files stay in `data/` (gitignored) and are never committed.
 
 ## Other buildings

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DB
 from .. import weather as W
 from ..accuracy import compare
 from ..home import home_type
+from .. import appliance_catalogue as cat
 from ..models import utcnow
 from ..db import get_db
 from ..limiter import limiter
@@ -81,12 +82,25 @@ HOME = "Home"     # flats and houses: the home model, not the building model
 
 
 class HomeIn(BaseModel):
-    """What a home has that changes its use. Rooms only set the floor area (sent as floor_area_m2)."""
+    """What a home has. AC and water heating choose which group of Indian homes it is compared
+    with; a room heater adds units on cold days; the whole list is added up as a second opinion.
+    Rooms only set the floor area (sent as floor_area_m2)."""
     model_config = ConfigDict(extra="forbid")
     ac: int = Field(0, ge=0, le=20)
     geyser: int = Field(0, ge=0, le=10)
     cooler: int = Field(0, ge=0, le=20)
     people: int | None = Field(None, ge=1, le=50)
+    fan: int = Field(0, ge=0, le=50)
+    light: int = Field(0, ge=0, le=100)
+    heater: int = Field(0, ge=0, le=10)
+    immersion: int = Field(0, ge=0, le=10)
+    fridge: int = Field(0, ge=0, le=5)
+    tv: int = Field(0, ge=0, le=10)
+    washer: int = Field(0, ge=0, le=5)
+    iron: int = Field(0, ge=0, le=5)
+    inverter: int = Field(0, ge=0, le=5)
+    pump: int = Field(0, ge=0, le=5)
+    laptop: int = Field(0, ge=0, le=20)
 
 
 class ForecastIn(BaseModel):
@@ -203,10 +217,38 @@ def _home(hm, body, end, s) -> dict:
     except W.WeatherError:
         raise HTTPException(502, "Weather data is unavailable right now. Please try again shortly.")
     h = body.home
-    return hm.forecast(home_type(h.ac, h.geyser), weather, ref,
-                       body.bill.kwh if body.bill else None,
-                       (body.bill.end_date - body.bill.start_date).days + 1 if body.bill else None,
-                       body.readings.kwh if body.readings else None)
+    out = hm.forecast(home_type(h.ac, h.geyser + h.immersion), weather, ref,
+                      body.bill.kwh if body.bill else None,
+                      (body.bill.end_date - body.bill.start_date).days + 1 if body.bill else None,
+                      body.readings.kwh if body.readings else None,
+                      heaters=h.heater)
+    out["appliance_check"] = appliance_check(h, body.start_date)
+    return out
+
+
+HOME_KINDS = ["ac", "cooler", "fan", "light", "heater", "geyser", "immersion", "fridge", "tv", "washer", "iron", "inverter", "pump", "laptop"]
+
+
+def appliance_check(h: HomeIn, day: dt.date) -> dict:
+    """The person's appliance list added up with the appliance planner's maths (ordinary sizes and
+    hours), for the forecast's month. A second opinion beside the model, not part of it."""
+    from .appliances import ApplianceIn, _month_kwh
+    import calendar
+    rows = []
+    for k in HOME_KINDS:
+        n = getattr(h, k)
+        if not n:
+            continue
+        spec = cat.KINDS[k]
+        a = ApplianceIn(kind=k, qty=n, choice=cat.defaults(k), watts=spec.get("watts"),
+                        use=spec.get("hours", spec.get("uses", 1)), months=spec["months"])
+        kwh = _month_kwh(a, cat.rate(k, a.choice, a.watts), day.year, day.month)
+        if kwh > 0:
+            rows.append({"kind": k, "name": spec["name"], "qty": n, "kwh_month": round(kwh, 1)})
+    rows.sort(key=lambda r: -r["kwh_month"])
+    month = sum(r["kwh_month"] for r in rows)
+    days = calendar.monthrange(day.year, day.month)[1]
+    return {"month": day.month, "kwh_month": round(month, 1), "kwh_day": round(month / days, 1), "items": rows}
 
 
 class PlanIn(BaseModel):

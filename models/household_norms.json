@@ -1,6 +1,6 @@
 {
   "source": "Prayas (Energy Group), eMARC whole-home meters, Maharashtra and Uttar Pradesh, 2018-2020",
-  "source_url": "https://doi.org/10.7910/DVN/YJ5SP1",
+  "source_url": "https://prayaspune.org/peg/about-emarc",
   "unit": "kWh per month (30.4 days)",
   "season_of_month": {
     "12": "winter",

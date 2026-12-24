@@ -16,28 +16,41 @@ const TIPS = [
   'Pick a past week if you want to compare the forecast with your meter afterwards.',
   'A bill makes the forecast about 4 times closer. Daily readings make it closer still.',
 ]
-/* What a home has: these decide which kind of Indian home it is compared with, and how it reacts to heat. */
-const HAS = [['ac', 'Air conditioners', 20], ['cooler', 'Air coolers', 20], ['geyser', 'Geysers', 10], ['people', 'People living here', 50]]
+/* What a home has. AC and water heating (geyser or immersion rod) pick which group of Indian
+   homes it is compared with; a room heater adds units on cold days; the whole list is also added
+   up with the appliance planner's maths and shown beside the forecast. */
+const HAS = [
+  ['Cooling and heating', [['fan', 'Ceiling fans', 50], ['ac', 'Air conditioners', 20], ['cooler', 'Air coolers', 20], ['heater', 'Room heaters or blowers', 10]]],
+  ['Water', [['geyser', 'Geysers', 10], ['immersion', 'Immersion rods', 10], ['pump', 'Water pumps', 5]]],
+  ['Kitchen and home', [['light', 'Lights (bulbs and tubes)', 100], ['fridge', 'Refrigerators', 5], ['tv', 'Televisions', 10], ['washer', 'Washing machines', 5],
+    ['iron', 'Irons', 5], ['inverter', 'Inverters (battery backup)', 5], ['laptop', 'Computers or laptops', 20]]],
+  ['People', [['people', 'People living here', 50]]],
+]
+export const HOME_START = { fan: 3, light: 8, ac: 0, cooler: 1, heater: 0, geyser: 1, immersion: 0, pump: 0, fridge: 1, tv: 1, washer: 1, iron: 1, inverter: 0, laptop: 1, people: 4 }
 function HomeHas({ value, onChange }) {
   const t = useT()
   return (
     <div className="home-has">
       <h3>{t('What does the home have?')}</h3>
-      <div className="rooms">
-        {HAS.map(([k, label, max]) => {
-          const n = Number(value?.[k]) || 0, min = k === 'people' ? 1 : 0
-          return (
-            <div className="room-row" key={k}>
-              <span className="room-name"><b>{t(label)}</b></span>
-              <span className="counter">
-                <button type="button" disabled={n <= min} aria-label={`${t('Fewer')}: ${t(label)}`} onClick={() => onChange({ ...value, [k]: Math.max(min, n - 1) })}>−</button>
-                <input id={`has-${k}`} type="number" min={min} max={max} value={n} aria-label={t(label)} onChange={e => onChange({ ...value, [k]: Math.max(min, Math.min(max, Math.round(Number(e.target.value) || 0))) })} />
-                <button type="button" disabled={n >= max} aria-label={`${t('More')}: ${t(label)}`} onClick={() => onChange({ ...value, [k]: Math.min(max, n + 1) })}>+</button>
-              </span>
-            </div>)
-        })}
-      </div>
-      <p className="why"><Icon name="info" size={16} /><span>{t('An AC changes a home’s bill the most, then a geyser. We compare your home with real Indian homes that have the same.')}</span></p>
+      {HAS.map(([group, rows]) => (
+        <fieldset key={group} className="has-group">
+          <legend>{t(group)}</legend>
+          <div className="rooms">
+            {rows.map(([k, label, max]) => {
+              const n = Number(value?.[k]) || 0, min = k === 'people' ? 1 : 0
+              return (
+                <div className="room-row" key={k}>
+                  <span className="room-name"><b>{t(label)}</b></span>
+                  <span className="counter">
+                    <button type="button" disabled={n <= min} aria-label={`${t('Fewer')}: ${t(label)}`} onClick={() => onChange({ ...value, [k]: Math.max(min, n - 1) })}>−</button>
+                    <input id={`has-${k}`} type="number" min={min} max={max} value={n} aria-label={t(label)} onChange={e => onChange({ ...value, [k]: Math.max(min, Math.min(max, Math.round(Number(e.target.value) || 0))) })} />
+                    <button type="button" disabled={n >= max} aria-label={`${t('More')}: ${t(label)}`} onClick={() => onChange({ ...value, [k]: Math.min(max, n + 1) })}>+</button>
+                  </span>
+                </div>)
+            })}
+          </div>
+        </fieldset>))}
+      <p className="why"><Icon name="info" size={16} /><span>{t('An AC changes a home’s bill the most, then water heating. We compare your home with real Indian homes that have the same, add a room heater on cold days, and add up your whole list as a second opinion.')}</span></p>
     </div>
   )
 }
@@ -62,7 +75,7 @@ export default function NewForecast() {
   const t = useT()
   const { meta } = useAuth()
   const [step, setStep] = useState(0)
-  const [f, setF] = useState({ home: { ac: 0, geyser: 1, cooler: 0, people: 4 }, custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
+  const [f, setF] = useState({ home: HOME_START, custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   const run = useRun()
   const [stepErr, setStepErr] = useState('')

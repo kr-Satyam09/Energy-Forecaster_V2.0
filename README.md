@@ -118,14 +118,14 @@ electrical energy dataset*, figshare, https://doi.org/10.6084/m9.figshare.c.3893
 
 ### On Indian homes
 
-Home model `home-1.0.0` (no weather yet), tested on homes it never saw: 139 homes, a 14-day
+Home model `home-1.0.0` (with weather), tested on homes it never saw: 139 homes, a 14-day
 forecast every 14 days from each home's past 30 days.
 
 | | Daily error | 14-day total |
 |---|---|---|
-| Without a bill (typical for the home's type and season) | 47.0% | 44.3% |
+| Without a bill (typical for the home's type and season) | 46.9% | 44.5% |
 | Baseline: "last month again" | 23.1% | 16.9% |
-| With last month's bill | **22.2%** | **15.8%** |
+| With last month's bill | **21.5%** | **15.2%** |
 
 ## Security
 

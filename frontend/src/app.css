@@ -985,3 +985,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .room-start[open] summary{margin-bottom:.4rem}
 .home-has{display:grid;gap:.8rem;margin-top:.4rem}
 .home-has h3{font-size:1.125rem}
+.has-group{border:0;padding:0;margin:0;display:grid;gap:.5rem}
+.has-group legend{font-weight:650;color:var(--mute);font-size:.9375rem;margin-bottom:.4rem;padding:0}
+.home-has{gap:1.1rem}
+.appl-check{display:grid;gap:.8rem}
+.ac-list{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+.ac-list li{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr) 3.5rem;gap:.8rem;align-items:center;font-size:.9375rem}
+.ac-list b{text-align:right}
+.ac-bar{height:.6rem;border-radius:999px;background:var(--sunken);overflow:hidden}
+.ac-bar i{display:block;height:100%;border-radius:999px;background:var(--amber)}

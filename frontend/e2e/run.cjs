@@ -122,8 +122,9 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('forecast with a bill, hourly curve and bill estimate', async () => {
     await p.click('.side a[href="/app/forecast"]')
     await p.click('.cat:has-text("Office")')
-    // counting rooms is the default way to give the size
-    assert.equal(await p.locator('.size-mode button[aria-pressed=true]').innerText(), 'Count the rooms')
+    // offices start with the area (people planning offices think in area); rooms are one tap away
+    assert.equal(await p.locator('.size-mode button[aria-pressed=true]').innerText(), 'I know the area')
+    await p.click('.size-mode button:has-text("Count the rooms")')
     await p.fill('#room-area-desk', '40'); await p.click('button[aria-label="More: Meeting room"]')
     assert.match(await p.locator('.room-total').innerText(), /Floor area about [\d,]+ m²/)
     assert.match(await p.locator('.faside-rows').innerText(), /Office, [\d,]+ m²/)
@@ -163,6 +164,7 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('button[aria-label="More: Bedroom"]')                       // 3 bedrooms + hall, kitchen, bathroom
     assert.match(await p.locator('.room-total').innerText(), /Floor area about 69 m²/)
     assert.equal(await p.locator('#has-geyser').inputValue(), '1')
+    await p.click('button[aria-label="More: Ceiling fans"]'); await p.click('button[aria-label="More: Immersion rods"]')   // fans and rods count too
     await p.click('text=Continue')
     await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Continue'); await p.click('text=Continue')
     assert.match(await p.locator('.review').innerText(), /a home of 69 m² in Dehradun/)
@@ -171,13 +173,14 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.waitForTimeout(1600)                                          // numbers count up
     const perDay = Number((await p.locator('.kpi').nth(1).innerText()).match(/[\d,.]+/)[0].replace(/,/g, ''))
     assert.ok(perDay > 1 && perDay < 30, `a home uses a few units a day, got ${perDay}`)
+    assert.match(await p.locator('.appl-check h3').innerText(), /Your appliances add up to [\d,.]+ units a month/)
+    assert.match(await p.locator('.ac-list').innerText(), /Ceiling fan × 4/)
     await p.click('.day >> nth=1'); await p.waitForSelector('.hourly')
     assert.match(await p.locator('.hourly').innerText(), /real Indian homes/)
     await a11y(p, 'home forecast'); await shot('18-home-forecast')
   })
   await step('area in square feet is sent as square metres', async () => {
     await p.click('.side a[href="/app/plan"]'); await p.click('.cat:has-text("Education")')
-    await p.click('.size-mode button:has-text("I know the area")')
     await p.click('.unit-switch button:has-text("ft²")'); await p.fill('#parea', '10764')
     assert.match(await p.locator('.field:has(#parea) small').innerText(), /1,000 m²/)
     await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Show the yearly estimate')

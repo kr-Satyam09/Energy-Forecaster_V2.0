@@ -154,6 +154,9 @@ KINDS: dict[str, dict] = {
                "options": [opt("type", "Type", [("top", "Top load, fully automatic"), ("front", "Front load"), ("semi", "Semi-automatic")]),
                            opt("kg", "Size", [("7", "7 kg"), ("6", "6 kg"), ("8", "8 kg"), ("10", "10 kg")])],
                "rate": wm_rate, "only_for": {"kg": "front"}},
+    "immersion": {"name": "Immersion rod", "group": "Water", "unit": "hour", "hours": 0.5, "months": WINTER, "options": [], "rate": fixed(1500)},
+    # an inverter's own use: its standby draw plus battery-charging losses, averaged over the day
+    "inverter": {"name": "Inverter (battery backup)", "group": "Home", "unit": "hour", "hours": 24, "months": ALL, "options": [], "rate": fixed(25)},
     "iron": {"name": "Iron", "group": "Home", "unit": "hour", "hours": 0.3, "months": ALL, "options": [], "rate": fixed(1000)},
     "heater": {"name": "Room heater", "group": "Home", "unit": "hour", "hours": 4, "months": WINTER, "options": [], "rate": fixed(2000)},
     "router": {"name": "Wi-Fi router", "group": "Office and study", "unit": "hour", "hours": 24, "months": ALL, "options": [], "rate": fixed(12)},
