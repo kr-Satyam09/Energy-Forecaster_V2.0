@@ -38,7 +38,8 @@ def test_appliance_maths_and_breakdown(client):
     assert sum(top["months"]) == pytest.approx(top["kwh_year"], abs=0.1)
     assert sum(b["share"] for b in out["breakdown"]) == pytest.approx(1)
     assert out["cross_check"]["position"] in ("below", "within", "above") and out["forecast_id"]
-    assert client.get("/api/forecasts").json()["items"][0]["kind"] == "appliance"
+    item = client.get("/api/forecasts").json()["items"][0]
+    assert item["kind"] == "appliance" and item["spark"]["values"][5] == pytest.approx(out["months"][5]["kwh"], abs=0.05)
 
 
 def test_watts_sent_for_an_ac_are_ignored(client):

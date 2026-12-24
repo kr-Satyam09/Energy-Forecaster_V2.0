@@ -39,23 +39,27 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     // the site's own typeface must load (a CSS build bug once made every page fall back to Times)
     const font = await p.evaluate(async () => { await document.fonts.ready; return { family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check('16px "Archivo Variable"') } })
     assert.ok(/Archivo/.test(font.family) && font.loaded, `Archivo font not in use: ${JSON.stringify(font)}`)
-    await p.waitForSelector('.lcd:not(.busy)')
+    assert.equal(await p.locator('.hero3-card').count(), 0)                            // no chart card in the hero, by request
+    if (scheme === 'dark') {                                                            // the cue scrolls down to what it does
+      await p.click('.hero3-next'); await p.waitForTimeout(1200)
+      const top = await p.locator('#features').evaluate(e => e.getBoundingClientRect().top)
+      assert.ok(Math.abs(top) < 40, `"See what it does" should land on the features, got top=${top}`)
+      await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300)
+    }
     // every rule in the stylesheet must apply (an unclosed brace once swallowed the whole landing page's CSS)
-    assert.equal(await p.locator('.lcd').evaluate(e => getComputedStyle(e).borderRadius), '14px', 'landing CSS not applied')
+    assert.equal(await p.locator('.tile3').first().evaluate(e => getComputedStyle(e).borderRadius), '20px', 'landing CSS not applied')
+    assert.match(await p.locator('.hero3-title').innerText(), /Know tomorrow’s electricity, today/)
+    assert.match(await p.locator('.side-logo').first().innerText(), /Lumora/)
+    await p.locator('.stats3').scrollIntoViewIfNeeded(); await p.waitForTimeout(1700)
+    assert.match(await p.locator('.stat3 b').first().innerText(), /^1,489$/)       // the numbers count up to the real figures
+    await p.locator('.bento3').scrollIntoViewIfNeeded(); await p.waitForTimeout(1200)
+    assert.equal(await p.locator('.tile3').count(), 7)
+    for (const sel of ['.who', '.acc', '.faq']) { await p.locator(sel).scrollIntoViewIfNeeded(); await p.waitForTimeout(900) }
     await a11y(p, `landing (${scheme})`)
-    if (scheme === 'dark') {     // the meter: a typical building in a city, live weather, no account
-      assert.match(await p.locator('.meter-note').innerText(), /typical 1,000 m² office in Dehradun/)
-      await p.click('.mkind:has-text("School")'); await p.waitForSelector('.lcd:not(.busy)')
-      assert.match(await p.locator('.meter-note').innerText(), /typical 2,500 m² school in Dehradun/)
-      const week = await p.locator('.lcd .seg').getAttribute('aria-label')
-      await p.click('.mbar >> nth=2')
-      assert.notEqual(await p.locator('.lcd .seg').getAttribute('aria-label'), week, 'tapping a day shows that day')
-      assert.equal(await p.locator('.mbar[aria-pressed=true]').count(), 1)
-      await p.click('.mchip:has-text("Mumbai")'); await p.waitForSelector('.lcd:not(.busy)')
-      assert.match(await p.locator('.meter-note').innerText(), /in Mumbai/)
+    if (scheme === 'dark') {
       await p.click('.who-tab:has-text("My home")'); assert.equal(await p.locator('.pv-scale').count(), 1)
       await p.keyboard.press('ArrowLeft'); assert.equal(await p.locator('.who-tab[aria-selected=true]').innerText(), 'Planning a building')
-      await a11y(p, 'landing after using the meter'); await p.screenshot({ path: path.join(SHOTS, '12-landing.png'), fullPage: true })
+      await p.screenshot({ path: path.join(SHOTS, '12-landing.png'), fullPage: true })
     }
     await p.goto(BASE + '/login'); await a11y(p, `sign-in (${scheme})`)
     await ctx.close()
@@ -64,7 +68,7 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('demo: no sign-up, examples, forecast vs actual, nothing kept', async () => {
     const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' })
     const d = await dctx.newPage(); watch(d)
-    await d.goto(BASE + '/'); await d.click('.hero2 button:has-text("Try the demo")')
+    await d.goto(BASE + '/'); await d.click('.hero3 button:has-text("Try the demo")')
     await d.waitForSelector('.tour[role=dialog]'); await a11y(d, 'guided tour')                 // first visit: the one-minute guide
     await d.screenshot({ path: path.join(SHOTS, '00-tour.png') })
     for (let i = 0; i < 3; i++) await d.click('.tour button:has-text("Next")')
@@ -115,6 +119,7 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   })
   await step('home: four tasks and "not sure which one?"', async () => {
     assert.equal(await p.locator('.task').count(), 4)
+    assert.equal(await p.locator('.task .task-pic > *').count(), 4)                // each task shows a small moving picture
     await p.click('.chooser summary'); await p.click('.chip:has-text("Yes, it’s in use")'); await p.click('.chip:has-text("Whether my bill is normal")')
     assert.equal(await p.locator('.ch-pick').getAttribute('href'), '/app/bill')
     await a11y(p, 'home'); await shot('01-home-tasks')
@@ -140,6 +145,11 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('.day >> nth=1'); await p.waitForSelector('.hourly')
     await p.click('.bill-head'); await p.fill('.tariff input >> nth=0', '8')
     assert.match(await p.locator('.bill-big b').innerText(), /^₹[\d,]+$/)
+    const rs = async () => Number((await p.locator('.bill-big b').innerText()).replace(/[₹,]/g, ''))
+    await p.waitForTimeout(1200); const at8 = await rs()
+    await p.fill('.tariff input >> nth=0', '16'); await p.waitForTimeout(1200)      // the bill rolls to the new figure
+    assert.ok(Math.abs(await rs() - 2 * at8) <= 2, `twice the rate should double the bill: ${at8} -> ${await rs()}`)
+    await p.fill('.tariff input >> nth=0', '8'); await p.waitForTimeout(1200)
     await a11y(p, 'forecast result'); await shot('02-forecast')
   })
   await step('show in rupees, and a clean printable page', async () => {
@@ -152,6 +162,8 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     assert.equal(await p.locator('.side').isVisible(), false, 'menu hidden on paper')
     assert.equal(await p.locator('.print-head').isVisible(), true, 'title and date shown on paper')
     assert.equal(await p.locator('.feedback').isVisible(), false)
+    // charts further down wait to animate until scrolled to; on paper nothing may wait, or they print blank
+    assert.deepEqual(await p.locator('.chart path, .chart rect').evaluateAll(es => [...new Set(es.map(e => getComputedStyle(e).animationName))]), ['none'])
     await p.pdf({ path: path.join(SHOTS, '13-forecast-print.pdf'), format: 'A4' })
     await p.emulateMedia({ media: 'screen' })
     assert.equal(await p.locator('.print-head').isVisible(), false)
@@ -230,6 +242,14 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   await step('history lists all four kinds (and the home forecast)', async () => {
     await p.click('.side a[href="/app/history"]'); await p.waitForSelector('.hrow')
     assert.equal(await p.locator('.hrow').count(), 5); await a11y(p, 'history')
+    // every row carries a mini chart of its result: lines for forecasts, bars for years, a marker for the bill
+    assert.equal(await p.locator('.hrow .hspark').count(), 5)
+    assert.equal(await p.locator('.hrow .hspark.bars').count(), 2)
+    assert.equal(await p.locator('.hrow .hspark.pos').count(), 1)
+    await p.waitForTimeout(1500)
+    const dash = await p.locator('.hrow .hs-line').first().evaluate(e => getComputedStyle(e).strokeDashoffset)
+    assert.ok(/^0(px)?$/.test(dash), `sparkline should have drawn in, dashoffset=${dash}`)
+    await shot('19-history-sparks')
   })
   await step('short screen: sign out is visible without scrolling', async () => {
     await p.setViewportSize({ width: 1280, height: 600 })
@@ -275,7 +295,12 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
       await q.goto(BASE + route); await q.waitForTimeout(500)
       assert.ok(await q.evaluate(() => document.documentElement.scrollWidth) <= 375, `page ${route} scrolls sideways on a phone`)
     }
-    await q.goto(BASE + '/app'); await q.waitForTimeout(600); await q.screenshot({ path: path.join(SHOTS, '10-phone-home.png') })
+    await q.goto(BASE + '/app')
+    for (let k = 0; k < 7; k++) {      // moving parts too: Home's running current once pushed the page wider mid-animation
+      await q.waitForTimeout(1000)
+      assert.ok(await q.evaluate(() => document.documentElement.scrollWidth) <= 375, `Home scrolls sideways on a phone after ${k + 1}s`)
+    }
+    await q.screenshot({ path: path.join(SHOTS, '10-phone-home.png') })
     assert.equal(await q.locator('.tabbar a, .tabbar button').count(), 5)
     await q.click('.tab-more'); await q.waitForSelector('.sheet'); await a11y(q, 'phone menu')
     await q.screenshot({ path: path.join(SHOTS, '11-phone-more.png') })

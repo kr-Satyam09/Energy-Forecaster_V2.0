@@ -8,7 +8,7 @@ import { isLight, motionOK } from '../prefs.js'
    On the landing page it is wired to the meter: `level` (0 to 1) raises or calms the landscape,
    `warm` (0 to 1) shifts the peaks from amber towards ember on hot weeks, and each change of
    `pulse` sends a bright current across the field, from the meter outwards. */
-export default function ParticleField({ className, level = 0.6, warm = 0, pulse = 0 }) {
+export default function ParticleField({ className, level = 0.6, warm = 0, pulse = 0, dark = false }) {
   const ref = useRef(null)
   const sig = useRef({ level, warm, pulseAt: -99, now: 0 })
   useEffect(() => { sig.current.level = level; sig.current.warm = warm; sig.current.redraw?.() }, [level, warm])
@@ -30,7 +30,7 @@ export default function ParticleField({ className, level = 0.6, warm = 0, pulse 
       ctx.clearRect(0, 0, W, H)
       const horizon = H * 0.30, fov = W * 0.9
       // dark: cyan (low) to amber (high); light: deeper teal to deep amber so points show on white
-      const light = isLight()
+      const light = !dark && isLight()
       const [c0, cA, aBase] = light ? [[10, 122, 131], [214, 120, 0], 0.28] : [[92, 225, 230], [255, 181, 71], 0.18]
       const cE = light ? [200, 70, 20] : [255, 110, 55]                 // ember, for hot weeks
       const c1 = cA.map((v, i) => Math.round(v + (cE[i] - v) * heat))

@@ -1,7 +1,9 @@
+import { createPortal } from 'react-dom'
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from './ui.jsx'
 import Watt from './Watt.jsx'
 import { useT } from '../i18n.js'
+import { BRAND } from '../brand.js'
 
 /*
  A one-minute guide for first-time visitors, before they sign up or start the demo.
@@ -13,7 +15,7 @@ const markSeen = () => { try { localStorage.setItem(KEY, '1') } catch { /* stora
 
 const SLIDES_EN = [
   { mood: 'happy', title: 'Hi, I’m Watt', body: <>
-    <p>Energy Forecaster tells you <b>how much electricity a building will use</b>, and what it will cost.</p>
+    <p>{BRAND} tells you <b>how much electricity a building will use</b>, and what it will cost.</p>
     <p>It works for homes, shops, schools, hostels and offices. You don’t need to know anything technical: we ask simple questions in plain words.</p></> },
   { mood: 'look', title: 'Four things you can do', body: <ul className="tour-list">
     <li><Icon name="bolt" /><span><b>Forecast the next days</b> for a building in use</span></li>
@@ -81,7 +83,8 @@ export default function Tour({ open, onClose, finish }) {
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus() }
     }
   }
-  return (
+  // rendered at the end of <body>, so no section's stacking (the landing's layers) can sit on top of it
+  return createPortal(
     <div className="tour-bg" onMouseDown={e => e.target === e.currentTarget && close()}>
       <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" ref={box} onKeyDown={onKey}>
         <button type="button" className="tour-skip" onClick={close} data-first>{t.lang === 'hi' ? 'छोड़ें' : 'Skip'}</button>
@@ -101,6 +104,7 @@ export default function Tour({ open, onClose, finish }) {
               : <button type="button" className="btn primary" onClick={close}>{t.lang === 'hi' ? 'ठीक है' : 'Got it'}</button>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

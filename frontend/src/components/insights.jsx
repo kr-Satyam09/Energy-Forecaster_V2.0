@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmt } from '../api.js'
 import { DEFAULT_TARIFF, loadTariff, periodBill, rupees, saveTariff, tariffReady, yearBills } from '../tariff.js'
-import { Icon } from './ui.jsx'
+import { CountUp, Icon } from './ui.jsx'
 
 /* ---------- tariff entry (remembered on this device) ---------- */
 function TariffForm({ t, set }) {
@@ -65,7 +65,7 @@ export function BillPanel({ kind, units, days, low, high, monthly }) {
     const b = periodBill(units, days, t)
     summary = (
       <div className="bill-out">
-        <div className="bill-big"><span className="mute">Estimated bill for these {days} days</span><b>{rupees(b.total)}</b>
+        <div className="bill-big"><span className="mute">Estimated bill for these {days} days</span><b>₹<CountUp value={b.total} /></b>
           {low != null && <em className="mute">Likely {rupees(periodBill(low, days, t).total)} to {rupees(periodBill(high, days, t).total)}</em>}</div>
         <div className="bill-split narrow"><span>Energy {rupees(b.energy)}</span><span>Fixed {rupees(b.fixed)}</span><span>Tax {rupees(b.tax)}</span></div>
         <p className="mute small">For a full month at this rate: about {rupees(periodBill(units / days * 30.44, 30.44, t).total)}.</p>
@@ -74,7 +74,7 @@ export function BillPanel({ kind, units, days, low, high, monthly }) {
     const y = yearBills(monthly, t)
     summary = (
       <div className="bill-out">
-        <div className="bill-big"><span className="mute">Estimated bills for a year</span><b>{rupees(y.total)}</b><em className="mute">about {rupees(y.total / 12)} a month on average</em></div>
+        <div className="bill-big"><span className="mute">Estimated bills for a year</span><b>₹<CountUp value={y.total} /></b><em className="mute">about {rupees(y.total / 12)} a month on average</em></div>
         <p className="mute small">The line on the month-by-month chart above now shows each month’s bill.</p>
       </div>)
   }

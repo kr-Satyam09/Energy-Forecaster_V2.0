@@ -9,6 +9,7 @@ import { api, fmt, units } from '../api.js'
 import { CAT_HI, useT } from '../i18n.js'
 import FlowMap from './FlowMap.jsx'
 import { CountUp, DailyChart, Icon, MonthCombo, Notices, Sparkle } from './ui.jsx'
+import { BRAND } from '../brand.js'
 
 /* ---------- building type picker ---------- */
 export function CategoryPicker({ categories, value, onChange }) {
@@ -121,7 +122,7 @@ function PrintHead({ title, sub }) {
   return (
     <div className="print-head" aria-hidden="true">
       <Watt mood="happy" size={44} />
-      <div><b>Energy Forecaster</b><span>{title}{sub ? `, ${sub}` : ''}</span><small>Made on {when}</small></div>
+      <div><b>{BRAND}</b><span>{title}{sub ? `, ${sub}` : ''}</span><small>Made on {when}</small></div>
     </div>
   )
 }
@@ -231,7 +232,7 @@ export function ForecastResult({ r }) {
           <span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span>
         </div>
       </div>
-      <ResultTools m={m} title={`Energy Forecaster - ${r.category} forecast`} />
+      <ResultTools m={m} title={`${BRAND} - ${r.category} forecast`} />
       <ForecastStory r={r} cmp={cmp} />
       <div className="kpis">
         <div className="kpi main"><span>Total</span><b><Val kwh={r.total_kwh} m={m} /></b><em className="mute">Likely {plain(r.total_low, m)} to {plain(r.total_high, m)}</em></div>
@@ -280,7 +281,7 @@ export function PlanResult({ r, area, place }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{r.category}{area ? `, ${fmt(area)} m²` : ''}{r.location ? `, ${r.location}` : ''}</p><h2>Estimated yearly electricity</h2></div>
         <div className="badges"><span className="badge amber">Planning estimate</span><span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span></div>
       </div>
-      <ResultTools m={m} title={`Energy Forecaster - ${r.category} yearly plan`} />
+      <ResultTools m={m} title={`${BRAND} - ${r.category} yearly plan`} />
       <PlanStory r={r} area={area} place={place} />
       <div className="kpis">
         <div className="kpi main"><span>Most likely per year</span><b>{m.rs ? <Val kwh={r.total_kwh} m={m} /> : <><CountUp value={r.total_kwh / 1000} digits={0} /> <small>MWh</small></>}</b><em className="mute">{m.rs ? `${fmt(r.total_kwh)} kWh` : `${fmt(r.total_kwh)} kWh`}</em></div>
@@ -365,7 +366,7 @@ export function ApplianceResult({ r }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{r.category}{r.title ? `, ${r.title}` : ''}</p><h2>Appliance estimate</h2></div>
         <div className="badges"><span className="badge amber">From your appliance list</span></div>
       </div>
-      <ResultTools m={m} title="Energy Forecaster - appliance estimate" />
+      <ResultTools m={m} title={`${BRAND} - appliance estimate`} />
       <ApplianceStory r={r} />
       <div className="kpis">
         <div className="kpi main"><span>{m.rs ? 'Cost per year' : 'Units per year'}</span><b><Val kwh={r.total_kwh} m={m} /></b><em className="mute">about {plain(r.total_kwh / 12, m)} a month</em></div>
@@ -407,7 +408,7 @@ export function BillResult({ r }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{cw.kind === 'home' ? cw.label : `${r.category}, ${fmt(cw.floor_area_m2)} m²`}</p><h2>Bill check</h2></div>
         <div className="badges"><span className="badge amber">{new Date(r.start_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} to {new Date(r.end_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
       </div>
-      <ResultTools title="Energy Forecaster - bill check" />
+      <ResultTools title={`${BRAND} - bill check`} />
       <BillStory r={r} />
       <div className="card gauge-card">
         <h3>Compared with {cw.kind === 'home' ? `${fmt(cw.homes)} similar homes` : 'similar buildings'}</h3>

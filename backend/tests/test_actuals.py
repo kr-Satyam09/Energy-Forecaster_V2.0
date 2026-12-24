@@ -33,6 +33,7 @@ def test_enter_actuals_and_see_the_error(client):
     assert one["comparison"]["n_days"] == 2 and len(one["actuals"]) == 2
     item = client.get("/api/forecasts").json()["items"][0]
     assert item["checked"]["n_days"] == 2 and item["ready_to_check"] is False
+    assert item["spark"] == {"kind": "days", "values": [round(d["kwh"], 1) for d in f["days"]]}   # mini chart: one point a day
 
 
 def test_ready_to_check_until_actuals_are_entered(client):

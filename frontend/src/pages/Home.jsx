@@ -7,6 +7,7 @@ import Watt from '../components/Watt.jsx'
 import { HistoryRow } from './History.jsx'
 import { TourButton } from './Landing.jsx'
 import { useT } from '../i18n.js'
+import { Appls, FlowArea, Gauge, Months } from '../components/LandingShow.jsx'
 
 function greeting() {
   const h = new Date().getHours()
@@ -31,11 +32,12 @@ const EXAMPLES = [
 ]
 
 // The four tools, in plain words: what you get and what you need.
+const EXAMPLE_WEEK = [980, 1040, 1010, 1120, 1060, 700, 620].map(kwh => ({ kwh }))
 const TASKS = [
-  { to: '/app/forecast', icon: 'bolt', tone: 'amber', title: 'See the next days’ electricity use', text: 'For a building already in use: units for each day, the busiest day, and the cost.', need: 'building type, size and city. A bill makes it much closer.' },
-  { to: '/app/bill', icon: 'bill', tone: 'amber', title: 'Check if my bill is normal', text: 'Compare your bill with real homes or buildings like yours.', need: 'the units and dates printed on the bill.' },
-  { to: '/app/plan', icon: 'plan', tone: 'cyan', title: 'Estimate a new building’s yearly use', text: 'For a building you’re planning: units for each month of a year.', need: 'building type, size and city.' },
-  { to: '/app/appliances', icon: 'plug', tone: 'cyan', title: 'Work it out from my appliances', text: 'Pick ACs, fans, a fridge and more. See which star rating saves more.', need: 'what will run, and for how long.' },
+  { to: '/app/forecast', pic: <FlowArea days={EXAMPLE_WEEK} />, icon: 'bolt', tone: 'amber', title: 'See the next days’ electricity use', text: 'For a building already in use: units for each day, the busiest day, and the cost.', need: 'building type, size and city. A bill makes it much closer.' },
+  { to: '/app/bill', pic: <Gauge />, icon: 'bill', tone: 'amber', title: 'Check if my bill is normal', text: 'Compare your bill with real homes or buildings like yours.', need: 'the units and dates printed on the bill.' },
+  { to: '/app/plan', pic: <Months />, icon: 'plan', tone: 'cyan', title: 'Estimate a new building’s yearly use', text: 'For a building you’re planning: units for each month of a year.', need: 'building type, size and city.' },
+  { to: '/app/appliances', pic: <Appls />, icon: 'plug', tone: 'cyan', title: 'Work it out from my appliances', text: 'Pick ACs, fans, a fridge and more. See which star rating saves more.', need: 'what will run, and for how long.' },
 ]
 
 // "Not sure where to start?": two questions, then one suggestion.
@@ -130,6 +132,7 @@ export default function Home() {
           {welcome && <svg className="hello-line" viewBox="0 0 220 10" preserveAspectRatio="none" aria-hidden="true"><path className="draw" pathLength="1" d="M2 6 C 40 2, 70 9, 110 5 S 180 2, 218 6" /></svg>}</div>
         {welcome && <WelcomeWatt />}
         <TourButton className="btn ghost sm hello-tour">{t('How it works')}</TourButton>
+        <span className="hello-wire" aria-hidden="true"><i /></span>
       </div>
       {user.is_demo && <DemoExamples />}
       {recent?.ready_to_check > 0 && <Link className="notice check-nudge" to="/app/history?show=check">
@@ -140,6 +143,7 @@ export default function Home() {
           <Link key={k.to} to={k.to} className={'task ' + k.tone}>
             <span className={'mode-ic ' + k.tone}><Icon name={k.icon} size={24} /></span>
             <span className="task-text"><b>{t(k.title)}</b><span className="mute">{t(k.text)}</span><small><Icon name="check" size={14} /> {t('You’ll need:')} {t(k.need)}</small></span>
+            <span className="task-pic" aria-hidden="true">{k.pic}</span>
             <Icon name="next" size={20} />
           </Link>))}</div>
         <Chooser />

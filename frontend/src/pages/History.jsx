@@ -4,6 +4,37 @@ import { api, fmt } from '../api.js'
 import { Icon, Skeleton } from '../components/ui.jsx'
 import Watt from '../components/Watt.jsx'
 
+/* A tiny picture of each saved result: a line of the days ahead, twelve bars for a year,
+   or, for a bill, where it sat among similar homes. It draws itself once the row is on screen. */
+export function Spark({ s }) {
+  if (!s) return null
+  if (s.kind === 'position') {
+    return <span className={'hspark pos ' + (s.verdict || '')} aria-hidden="true"><i className="hs-track" /><i className="hs-dot" style={{ left: `${Math.min(97, Math.max(3, s.value))}%` }} /></span>
+  }
+  const v = s.values || []
+  if (v.length < 2) return null
+  const W = 96, H = 30, P = 3
+  const max = Math.max(...v), min = s.kind === 'months' ? 0 : Math.min(...v)
+  const lo = s.kind === 'months' ? 0 : min - (max - min) * 0.35, span = max - lo || 1
+  const y = k => H - P - ((k - lo) / span) * (H - 2 * P)
+  if (s.kind === 'months') {
+    const bw = W / v.length
+    return (
+      <svg className="hspark bars" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+        {v.map((k, i) => <rect key={i} x={i * bw + bw * 0.18} y={y(k)} width={bw * 0.64} height={Math.max(1, H - P - y(k))} rx="1.5" style={{ animationDelay: `${i * 40}ms` }} />)}
+      </svg>)
+  }
+  const pts = v.map((k, i) => [P + (i * (W - 2 * P)) / (v.length - 1), y(k)])
+  const line = pts.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join(' ')
+  const top = v.indexOf(max)
+  return (
+    <svg className="hspark line" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <path className="hs-area" d={`${line} L${W - P},${H} L${P},${H} Z`} />
+      <path className="hs-line" d={line} pathLength="1" />
+      <circle className="hs-top" cx={pts[top][0]} cy={pts[top][1]} r="2.6" />
+    </svg>)
+}
+
 export function HistoryRow({ it }) {
   const when = new Date(it.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
   const plan = it.kind === 'plan', appl = it.kind === 'appliance', bill = it.kind === 'bill'
@@ -13,6 +44,7 @@ export function HistoryRow({ it }) {
       <span className={'mode-ic sm ' + (plan || appl ? 'cyan' : 'amber')}><Icon name={appl ? 'plug' : plan ? 'plan' : bill ? 'bill' : 'bolt'} size={18} /></span>
       <span className="hmain"><b>{bill && it.category === 'House' ? 'Home' : it.category}{it.location ? `, ${appl ? it.location : it.location.split(',')[0]}` : ''}</b>
         <small className="mute">{what}{it.floor_area_m2 ? `, ${fmt(it.floor_area_m2)} m²` : ''}, {when}</small></span>
+      <Spark s={it.spark} />
       {it.checked ? <span className="badge cyan hbadge">Checked: {fmt(it.checked.wape_pct, 1)}% off</span>
         : it.ready_to_check ? <span className="badge amber hbadge">Ready to check</span> : null}
       <span className="hval narrow">{plan || appl ? `${fmt(it.total_kwh)} kWh/yr` : `${fmt(it.total_kwh)} kWh`}</span>

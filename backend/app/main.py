@@ -1,5 +1,5 @@
 """
-Energy Forecaster v2 API.
+Lumora API (repo: Energy Forecaster v2).
 
 Same-origin by design: in development Vite proxies /api to this server, and in
 production this server also serves the built website. So no CORS is enabled at all.
@@ -78,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         app.state.engine.dispose()
 
-    app = FastAPI(title="Energy Forecaster API", version="2.0", lifespan=lifespan, redoc_url=None,
+    app = FastAPI(title="Lumora API", version="2.0", lifespan=lifespan, redoc_url=None,
                   docs_url=None if prod else "/docs", openapi_url=None if prod else "/openapi.json")
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)

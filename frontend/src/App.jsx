@@ -10,6 +10,7 @@ import './app.css'
 
 import Landing from './pages/Landing.jsx'
 import Auth from './pages/Auth.jsx'
+import { BRAND } from './brand.js'
 const Home = lazy(() => import('./pages/Home.jsx'))
 const NewForecast = lazy(() => import('./pages/NewForecast.jsx'))
 const Plan = lazy(() => import('./pages/Plan.jsx'))
@@ -114,7 +115,7 @@ function AppShell() {
   return (
     <div className="shell">
       <aside className="side" aria-label="Main">
-        <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
+        <NavLink to="/app" className="side-logo"><Logo /><span>{BRAND}</span></NavLink>
         <nav ref={navRef} className="side-nav">
           <span className="side-ind" aria-hidden="true" />
           {NAV.map(n => <NavLink key={n.to} to={n.to} end={n.end} className="side-link"><Icon name={n.icon} /><span>{t(n.label)}</span></NavLink>)}
@@ -131,7 +132,7 @@ function AppShell() {
         </div>
       </aside>
       <header className="topbar">
-        <NavLink to="/app" className="side-logo"><Logo /><span>Energy Forecaster</span></NavLink>
+        <NavLink to="/app" className="side-logo"><Logo /><span>{BRAND}</span></NavLink>
         <LangButton className="iconbtn langbtn-sm" />
         <ThemeButton />
         {user.role === 'admin' && <NavLink to="/app/admin" className="iconbtn" aria-label="Admin"><Icon name="shield" /></NavLink>}

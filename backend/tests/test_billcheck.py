@@ -50,6 +50,7 @@ def test_typical_home_bill_is_normal_and_saved(client):
     assert out["per_day"] == pytest.approx(units / 30, abs=0.01)
     item = client.get("/api/forecasts").json()["items"][0]
     assert item["kind"] == "bill" and item["total_kwh"] == pytest.approx(units, abs=0.1)
+    assert item["spark"] == {"kind": "position", "value": out["position"], "verdict": "normal"}
     assert client.get(f"/api/forecasts/{out['forecast_id']}").json()["verdict"] == "normal"
 
 

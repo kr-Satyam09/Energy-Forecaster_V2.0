@@ -79,12 +79,22 @@ export function Avatar({ user, size = 40 }) {
 }
 
 /* ---------- numbers that count up once ---------- */
+/* A number that rolls to its value: from 0 the first time, then from whatever it showed before,
+   so typing a new rate or switching units ↔ ₹ visibly moves the figure. Instant in calm mode. */
 export function CountUp({ value, digits = 0 }) {
-  const [v, setV] = useState(motionOK() ? 0 : value)
+  const shown = useRef(motionOK() ? 0 : value)
+  const [v, setV] = useState(shown.current)
   useEffect(() => {
-    if (!motionOK()) { setV(value); return }
+    const from = shown.current
+    if (!motionOK() || from === value || !Number.isFinite(value)) { shown.current = value; setV(value); return }
     let raf, start
-    const step = ts => { start ??= ts; const k = Math.min(1, (ts - start) / 900); setV(value * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(step) }
+    const step = ts => {
+      start ??= ts
+      const k = Math.min(1, (ts - start) / 900)
+      shown.current = from + (value - from) * (1 - (1 - k) ** 3)
+      setV(shown.current)
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
   }, [value])
@@ -159,7 +169,9 @@ export function DailyChart({ days, actuals = {} }) {
         {ticks.map((t, i) => <g key={i}><line x1={pl} x2={w - pr} y1={Y(t)} y2={Y(t)} stroke="var(--line)" strokeDasharray={i ? '3 5' : ''} />
           <text x={pl - 8} y={Y(t) + 4} textAnchor="end" className="ax">{fmt(t)}</text></g>)}
         <path d={`M${hi.join(' L')} L${lo.join(' L')}Z`} fill="url(#bandg)" className="grow" />
+        {hover != null && <line className="xhair" x1={X(hover)} x2={X(hover)} y1={pt} y2={h - pb} />}
         <path d={line} fill="none" stroke="var(--cyan)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className="draw" />
+        {(() => { const b = days.reduce((m, d, i) => (d.kwh > days[m].kwh ? i : m), 0); return <circle className="busiest" cx={X(b)} cy={Y(days[b].kwh)} r="6" aria-hidden="true" /> })()}
         {days.map((d, i) => (
           <g key={d.date}>
             <circle cx={X(i)} cy={Y(d.kwh)} r={hover === i ? 6 : 4} fill="var(--bg)" stroke="var(--cyan)" strokeWidth="2.5" className="pop" style={{ animationDelay: `${0.5 + i * 0.05}s` }} />

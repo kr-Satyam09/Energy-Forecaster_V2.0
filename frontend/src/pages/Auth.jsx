@@ -7,6 +7,7 @@ import { motionOK } from '../prefs.js'
 import { Icon, LangButton, Logo, ThemeButton } from '../components/ui.jsx'
 import { useT } from '../i18n.js'
 import { DemoButton, TourButton } from './Landing.jsx'
+import { BRAND } from '../brand.js'
 
 const safeNext = n => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/app')
 
@@ -84,7 +85,7 @@ export default function Auth({ mode }) {
     <div className="auth">
       <section className="auth-art">
         <WireCity className="auth-canvas" />
-        <Link to="/" className="side-logo auth-logo"><Logo /><span>Energy Forecaster</span></Link>
+        <Link to="/" className="side-logo auth-logo"><Logo /><span>{BRAND}</span></Link>
         <div className="auth-caption">
           <h2>{isReg ? 'Every building has its own rhythm' : 'Welcome back'}</h2>
           <p className="mute">{isReg ? 'Create a free account to forecast your building, plan new ones and keep your history in one place.' : 'Sign in to see your forecasts, plans and history.'}</p>
@@ -101,7 +102,7 @@ export default function Auth({ mode }) {
             <Watt mood={mood} lookX={focus === 'email' ? Math.min(email.length / 28, 1) * 2 - 1 : 0} size={84} />
             <p className={'watt-say' + (mood === 'sad' ? ' bad' : mood === 'happy' || mood === 'cheer' ? ' good' : '')} aria-hidden="true">{say}</p>
           </div>
-          <h1 className="auth-title">{t(isReg ? 'Create your free account' : 'Sign in to Energy Forecaster')}</h1>
+          <h1 className="auth-title">{isReg ? t('Create your free account') : `${t('Sign in to')} ${BRAND}`}</h1>
 
           {meta?.google_sign_in !== false && (
             <>

@@ -1,11 +1,11 @@
-import React, { useCallback, useState } from 'react'
+import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import Tour, { tourSeen } from '../components/Tour.jsx'
 import { useT } from '../i18n.js'
 import FlowMap from '../components/FlowMap.jsx'
-import Meter from '../components/Meter.jsx'
-import ParticleField from '../components/ParticleField.jsx'
+import { NightBento, NightHero, NightStats, useSeen } from '../components/LandingShow.jsx'
+import { BRAND } from '../brand.js'
 import Watt from '../components/Watt.jsx'
 import { Icon, Logo, LangButton, ThemeButton } from '../components/ui.jsx'
 
@@ -53,7 +53,7 @@ export function PublicNav() {
   const t = useT()
   return (
     <header className="pnav">
-      <Link to="/" className="side-logo"><Logo /><span>Energy Forecaster</span></Link>
+      <Link to="/" className="side-logo"><Logo /><span>{BRAND}</span></Link>
       <nav>
         <a href="/#how" className="hide-sm">{t('How it works')}</a>
         <Link to="/privacy" className="hide-sm">{t('Privacy')}</Link>
@@ -71,7 +71,7 @@ export function Footer() {
   return (
     <footer className="pfoot">
       <div className="pfoot-brand">
-        <Link to="/" className="side-logo"><Logo /><span>Energy Forecaster</span></Link>
+        <Link to="/" className="side-logo"><Logo /><span>{BRAND}</span></Link>
         <p className="mute">{t('Free and non-commercial. A student portfolio project: no ads, no payments, ever.')}</p>
       </div>
       <div>
@@ -142,10 +142,11 @@ function Preview({ ex }) {
 
 function Audience() {
   const t = useT()
+  const [ref, seen] = useSeen(0.15)
   const [on, setOn] = useState('campus')
   const a = AUDIENCE.find(x => x.id === on)
   return (
-    <section className="band who" aria-labelledby="who-h">
+    <section ref={ref} className={'band who reveal-sec' + (seen ? ' in' : '')} aria-labelledby="who-h">
       <h2 id="who-h">{t('Who it’s for')}</h2>
       <div className="who-tabs" role="tablist" aria-label={t('Who it’s for')}>
         {AUDIENCE.map(x => (
@@ -244,28 +245,11 @@ const STEPS = [
 export default function Landing() {
   const t = useT()
   const [bill, setBill] = useState(false)
-  const [sig, setSig] = useState({ level: 0.6, warm: 0, pulse: 0 })
-  const onSignal = useCallback(s => setSig(p => ({ ...s, pulse: p.pulse + 1 })), [])
   return (
     <div className="landing">
-      <section className="hero2">
-        <ParticleField className="hero-field" level={sig.level} warm={sig.warm} pulse={sig.pulse} />
-        <div className="hero-glow" aria-hidden="true" />
-        <PublicNav />
-        <div className="hero2-grid">
-          <div className="hero2-copy rise">
-            <h1>{t('How many units will your building use next week?')}</h1>
-            <p className="lede">{t('Pick a city and a kind of building. We read that city’s weather forecast and show the units for each day. Add your own bill, and it becomes a forecast for your building.')}</p>
-            <div className="cta">
-              <Link to="/register" className="btn primary big">{t('Create a free account')}</Link>
-              <DemoButton />
-            </div>
-            <p className="free">{t('Free and non-commercial: a student portfolio project. The demo needs no email and is deleted after 24 hours.')}</p>
-            <TourButton className="btn quiet tour-link" />
-          </div>
-          <Meter onSignal={onSignal} />
-        </div>
-      </section>
+      <NightHero nav={<PublicNav />} demo={<><DemoButton className="btn ghost big on-night" /><TourButton className="btn quiet tour-link" /></>} />
+      <NightStats />
+      <NightBento />
 
       <Audience />
 

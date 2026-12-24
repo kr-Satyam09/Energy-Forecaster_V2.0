@@ -1,7 +1,9 @@
-# Energy Forecaster v2
+# Lumora: know tomorrow’s electricity, today
 
-Daily electricity forecasts for non-residential buildings: schools and campuses, offices,
-public buildings, shops and more.
+*Lumora* = lumen (light) + aurora (dawn): the light of tomorrow. The repository is still called Energy Forecaster V2.0. Free and non-commercial.
+
+Daily electricity forecasts for homes and buildings in India: flats and houses, schools and
+campuses, offices, shops, clinics and more, in English and Hindi.
 
 > Free and non-commercial: a student portfolio project. No payments, ever.
 >
@@ -59,9 +61,9 @@ data/           local only, never committed (raw + processed datasets)
   like AC, kWh and unit, stay as they are.
 - **Printable report:** "Print or save as PDF" on any result gives a clean light page with a title,
   the date, the numbers, the charts and the limits of the estimate.
-- **The meter (landing page):** pick a city and a kind of building (office, school, shop, clinic,
-  hostel) and a meter display shows the units for the next 7 days, with bill-style bars you can tap
-  for each day. No account, nothing saved, rate-limited, and clearly labelled as a typical building.
+- **Landing page:** a dark "night" opening with a moving 3D dotted landscape, a live 7-day forecast card
+  (a typical office in Dehradun, real weather, clearly labelled), four real numbers that count up, and a
+  grid of tiles that each show a feature in motion. All motion stops in calm mode or with "reduce motion".
 - **Count the rooms, not square metres:** every size question starts with rooms (bedrooms, hall,
   kitchen for a home; classrooms and labs for a school; desks and cabins for an office…). The area,
   walls and corridors included, is worked out for you. Details: [`docs/rooms.md`](docs/rooms.md).

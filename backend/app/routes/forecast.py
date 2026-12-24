@@ -276,6 +276,19 @@ def plan(request: Request, body: PlanIn, db: DB = Depends(get_db), user: User = 
     return result
 
 
+def _spark(r: Forecast) -> dict | None:
+    """A tiny picture of a saved result for the history list: the daily or monthly units
+    (rounded, at most 31 points), or where a bill sat among similar homes (0 to 100)."""
+    res = r.result or {}
+    if r.kind == "forecast" and res.get("days"):
+        return {"kind": "days", "values": [round(d["kwh"], 1) for d in res["days"][:31]]}
+    if r.kind in ("plan", "appliance") and res.get("months"):
+        return {"kind": "months", "values": [round(m["kwh"], 1) for m in res["months"][:12]]}
+    if r.kind == "bill" and res.get("position") is not None:
+        return {"kind": "position", "value": res["position"], "verdict": res.get("verdict")}
+    return None
+
+
 def _ready_to_check(r: Forecast) -> bool:
     """A daily forecast whose first day is over, with nothing entered yet."""
     return r.kind == "forecast" and not r.actuals and r.start_date < _today()
@@ -298,6 +311,7 @@ def my_forecasts(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge
             "days": r.days, "used_bill": r.used_bill, "total_kwh": r.total_kwh,
             "checked": {"n_days": c["n_days"], "wape_pct": c["wape_pct"]} if c else None,
             "ready_to_check": _ready_to_check(r),
+            "spark": _spark(r),
         })
     return {"total": total, "ready_to_check": ready, "items": items}
 

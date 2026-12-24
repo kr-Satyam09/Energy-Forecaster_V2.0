@@ -1,5 +1,6 @@
 import React from 'react'
 import { Footer, PublicNav } from './Landing.jsx'
+import { BRAND } from '../brand.js'
 
 export default function Privacy() {
   return (
@@ -7,7 +8,7 @@ export default function Privacy() {
       <PublicNav />
       <article className="prose rise">
         <h1>Privacy</h1>
-        <p className="mute">Energy Forecaster is a free, non-commercial student portfolio project. There are no payments, no ads and no selling of data.</p>
+        <p className="mute">{BRAND} is a free, non-commercial student portfolio project. There are no payments, no ads and no selling of data.</p>
         <h2>What we store</h2>
         <ul>
           <li><b>Your account:</b> email, display name, and either a scrambled (hashed) password or your Google account ID. If you sign in with Google, we also keep the link to your Google profile photo.</li>

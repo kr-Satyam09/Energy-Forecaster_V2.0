@@ -54,6 +54,9 @@ def test_plan_gives_twelve_months_and_a_range(client, monkeypatch):
     assert out["kwh_per_m2_year"] == pytest.approx(out["total_kwh"] / 2500, rel=0.01)
     hist = client.get("/api/forecasts").json()["items"]
     assert hist[0]["kind"] == "plan" and hist[0]["days"] == 365
+    spark = hist[0]["spark"]                                    # the history list's mini chart: one bar a month
+    assert spark["kind"] == "months" and len(spark["values"]) == 12
+    assert spark["values"] == [round(m["kwh"], 1) for m in out["months"]]
 
 
 def test_plan_rejects_a_bill(client):
