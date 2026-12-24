@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { BillResult } from '../components/results.jsx'
-import { AreaField, Icon, FormAside } from '../components/ui.jsx'
+import { Icon, FormAside } from '../components/ui.jsx'
 import { useT } from '../i18n.js'
+import SizeField from '../components/Rooms.jsx'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 function lastMonths(n) {          // the previous n whole calendar months
@@ -67,8 +68,8 @@ export default function BillCheck() {
         </> : <div className="row2">
           <label className="field"><span>{t('Building type')}</span><select value={f.category} onChange={e => set('category', e.target.value)}>
             <option value="">Choose…</option>{(meta?.categories || []).map(c => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
-          <AreaField id="barea" label={t('Floor area')} value={f.area} onChange={v => set('area', v)} hint={t('All floors added together.')} helper />
         </div>}
+        {f.building === 'other' && f.category && <SizeField category={f.category} value={f.size} idPrefix="barea" onChange={sz => setF(s => ({ ...s, size: sz, area: sz.area || '' }))} />}
       </div>
 
       <div className="card step-card">

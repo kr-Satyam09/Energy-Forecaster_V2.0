@@ -4,3 +4,4 @@ pyarrow>=15
 scikit-learn==1.9.1   # keep identical to backend/requirements.txt
 matplotlib>=3.8
 jupyter
+openpyxl>=3.1      # reads the eMARC household list (.xlsx)

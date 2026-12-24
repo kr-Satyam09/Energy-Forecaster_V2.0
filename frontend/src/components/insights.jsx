@@ -128,7 +128,7 @@ function HourChart({ vals, lo, hi, max, at, onHover }) {
   )
 }
 const hourLabel = h => `${((h + 11) % 12) + 1} ${h < 12 ? 'am' : 'pm'}`
-export function HourlyCurve({ profile, dayKwh, title, weekend }) {
+export function HourlyCurve({ profile, dayKwh, title, weekend, home = false }) {
   const [hover, setHover] = useState(null)
   useEffect(() => setHover(null), [dayKwh, weekend])
   if (!profile) return null
@@ -148,7 +148,9 @@ export function HourlyCurve({ profile, dayKwh, title, weekend }) {
         <span>Busiest hour: <b>{hourLabel(peak)}</b></span>
         <span>Midnight to 6 am: <b>{Math.round((night / dayKwh) * 100)}%</b> of the day</span>
       </div>
-      <p className="mute small">Hourly pattern learned from {fmt(p.buildings)} real buildings of this type. Shaded: the middle half of those buildings.</p>
+      <p className="mute small">{home
+        ? <>Hourly pattern learned from {fmt(p.buildings)} real Indian homes like this one (eMARC). Shaded: the middle half of those homes.</>
+        : <>Hourly pattern learned from {fmt(p.buildings)} real buildings of this type. Shaded: the middle half of those buildings.</>}</p>
     </div>
   )
 }

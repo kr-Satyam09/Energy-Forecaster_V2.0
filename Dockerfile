@@ -19,7 +19,8 @@ RUN pip install -r backend/requirements.txt
 COPY backend/ backend/
 COPY ml/__init__.py ml/__init__.py
 COPY ml/nonresidential/ ml/nonresidential/
-COPY models/nonresidential_model.joblib models/hourly_profiles.json models/household_norms.json models/
+COPY models/nonresidential_model.joblib models/hourly_profiles.json models/household_norms.json \
+     models/home_model.joblib models/home_hourly.json models/
 COPY --from=web /src/backend/static backend/static
 # run as a normal user, not root
 RUN useradd --create-home --uid 10001 app && chown -R app /app

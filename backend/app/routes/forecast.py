@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session as DB
 
 from .. import weather as W
 from ..accuracy import compare
+from ..home import home_type
 from ..models import utcnow
 from ..db import get_db
 from ..limiter import limiter
@@ -76,6 +77,18 @@ class ReadingsIn(BaseModel):
         return self.end_date - dt.timedelta(days=len(self.kwh) - 1)
 
 
+HOME = "Home"     # flats and houses: the home model, not the building model
+
+
+class HomeIn(BaseModel):
+    """What a home has that changes its use. Rooms only set the floor area (sent as floor_area_m2)."""
+    model_config = ConfigDict(extra="forbid")
+    ac: int = Field(0, ge=0, le=20)
+    geyser: int = Field(0, ge=0, le=10)
+    cooler: int = Field(0, ge=0, le=20)
+    people: int | None = Field(None, ge=1, le=50)
+
+
 class ForecastIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category: str = Field(max_length=40)
@@ -86,9 +99,12 @@ class ForecastIn(BaseModel):
     days: int = Field(7, ge=1, le=14)
     bill: BillIn | None = None
     readings: ReadingsIn | None = None
+    home: HomeIn | None = None
 
     @model_validator(mode="after")
     def _dates(self):
+        if (self.category == HOME) != (self.home is not None):
+            raise ValueError("Home details go with the Home building type, and only with it.")
         if self.bill and self.readings:
             raise ValueError("Give either a bill or daily readings, not both.")
         start = self.start_date or _today()
@@ -110,6 +126,7 @@ def meta(request: Request):
     m["google_sign_in"] = request.app.state.settings.google_enabled
     from .appliances import EXTRA_TYPES
     m["appliance_building_types"] = [c["name"] for c in m["categories"]] + EXTRA_TYPES
+    m["home_available"] = request.app.state.home is not None
     m["limits"] = {"max_days": 14, "max_ahead_days": W.MAX_AHEAD_DAYS, "bill_max_past_days": W.MAX_PAST_DAYS}
     return m
 
@@ -123,7 +140,9 @@ def geocode(request: Request, q: str = Query(min_length=2, max_length=80)):
         raise HTTPException(502, "Place search is unavailable right now. Please try again shortly.")
 
 
-def _check_category(pred, category):
+def _check_category(pred, category, home_ok=False):
+    if category == HOME and home_ok:
+        return
     if category not in pred.categories:
         raise HTTPException(422, f"Unknown building type. Choose one of: {', '.join(pred.categories)}.")
 
@@ -143,8 +162,14 @@ def _save(db, user, kind, body, start, days, result) -> int:
 @limiter.limit("20/minute")
 def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db), user: User = Depends(require_user)):
     pred, s = request.app.state.predictor, request.app.state.settings
-    _check_category(pred, body.category)
+    _check_category(pred, body.category, home_ok=request.app.state.home is not None)
     loc, end = body.location, body.start_date + dt.timedelta(days=body.days - 1)
+    if body.category == HOME:
+        result = _home(request.app.state.home, body, end, s)
+        result["weather_attribution"] = W.ATTRIBUTION
+        result["location"] = body.location.label
+        result["forecast_id"] = _save(db, user, "forecast", body, body.start_date, body.days, result)
+        return result
     try:
         weather = W.daily_weather(loc.lat, loc.lon, body.start_date, end, s.weather_timeout_s)
         bill_weather = (W.daily_weather(loc.lat, loc.lon, body.bill.start_date, body.bill.end_date,
@@ -160,6 +185,28 @@ def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db), user:
     result["location"] = body.location.label
     result["forecast_id"] = _save(db, user, "forecast", body, body.start_date, body.days, result)
     return result
+
+
+def _home(hm, body, end, s) -> dict:
+    """A home: weather for the days, and for the reference period the level comes from."""
+    loc = body.location
+    try:
+        weather = W.daily_weather(loc.lat, loc.lon, body.start_date, end, s.weather_timeout_s)
+        if body.bill:
+            ref = W.daily_weather(loc.lat, loc.lon, body.bill.start_date, body.bill.end_date, s.weather_timeout_s)
+        elif body.readings:
+            ref = W.daily_weather(loc.lat, loc.lon, body.readings.start_date, body.readings.end_date, s.weather_timeout_s)
+        else:       # the 30 days before the forecast (as far back as the weather service keeps)
+            first = max(body.start_date - dt.timedelta(days=30), _today() - dt.timedelta(days=W.MAX_PAST_DAYS))
+            last = max(first, body.start_date - dt.timedelta(days=1))
+            ref = W.daily_weather(loc.lat, loc.lon, first, last, s.weather_timeout_s)
+    except W.WeatherError:
+        raise HTTPException(502, "Weather data is unavailable right now. Please try again shortly.")
+    h = body.home
+    return hm.forecast(home_type(h.ac, h.geyser), weather, ref,
+                       body.bill.kwh if body.bill else None,
+                       (body.bill.end_date - body.bill.start_date).days + 1 if body.bill else None,
+                       body.readings.kwh if body.readings else None)
 
 
 class PlanIn(BaseModel):

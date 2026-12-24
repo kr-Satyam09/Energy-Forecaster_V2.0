@@ -108,7 +108,7 @@ const AUDIENCE = [
       cap: 'Example: a year for a new building in a hot city. Summer months run about twice the winter ones.' } },
   { id: 'home', icon: 'home', tab: 'My home',
     lead: 'Is my bill normal? Compare it with real Indian homes like yours, for the same season.',
-    gets: ['Low, normal or high, compared with 116 real homes', 'Where the units probably went', 'What an AC, geyser or fridge adds to the bill'],
+    gets: ['Units for each of the next 14 days, from your rooms and the weather', 'Low, normal or high, compared with 116 real homes', 'What an AC, geyser or fridge adds to the bill'],
     ex: { kind: 'scale', at: 0.58, cap: 'Example: a home with an AC, in summer. Its bill sits in the normal band for homes like it.' } },
 ]
 
@@ -216,8 +216,8 @@ function Accuracy() {
 
 const FAQ = [
   ['Is it really free?', 'Yes. It is a non-commercial student project. There are no ads and no payments, and there never will be.'],
-  ['I don’t know my floor area.', 'Tap “Don’t know the floor area? Work it out” and enter the length, width and number of floors. A rough figure is fine: your bill corrects the level anyway.'],
-  ['Does it work for homes?', 'The bill check compares your home with real Indian homes, and the appliance planner works out units from what you run. The daily forecast is made for schools, offices, shops and other buildings.'],
+  ['I don’t know my floor area.', 'You don’t need it. Just count the rooms: bedrooms, hall, kitchen, bathroom, or classrooms and labs for a school. We work out the area, walls and corridors included.'],
+  ['Does it work for homes?', 'Yes. Choose “Home”, count your rooms and say whether you have an AC or a geyser. The home forecast learned from 139 real Indian homes and flats. The bill check and the appliance planner work for homes too.'],
   ['Why does it show a range?', 'Nobody can know the future exactly. The range is where the real number should land about 8 times out of 10. Adding your bill makes it much narrower.'],
   ['What do you keep about me?', 'Your email, your forecasts and their inputs, so you can see your history. Places are rounded to about 100 m. Your electricity rates stay in your browser. You can download or delete everything from Settings.'],
   ['Where does the weather come from?', 'Open-Meteo, a free weather service. We look up the forecast for your city automatically, so you never type a temperature.'],

@@ -51,3 +51,5 @@ backend/static/
 Thumbs.db
 e2e/screens/
 serve.log
+!models/home_model.joblib
+!models/home_hourly.json

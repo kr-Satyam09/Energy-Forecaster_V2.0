@@ -4,6 +4,8 @@ import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { ApplianceResult } from '../components/results.jsx'
 import { AreaField, Icon, Skeleton } from '../components/ui.jsx'
+import { ROOMSETS, roomsArea } from '../components/Rooms.jsx'
+import { useT } from '../i18n.js'
 
 /*
  People choose appliances the way they would in a shop: an AC's size and star rating,
@@ -95,6 +97,42 @@ function exampleHome(kinds) {
   ]
 }
 
+/* "Start from my rooms": count the rooms and the big appliances; we write the list.
+   Fans and lights follow the rooms; everything stays editable afterwards. */
+const HOME_KIT = [['ac', 'Air conditioners'], ['cooler', 'Air coolers'], ['geyser', 'Geysers'], ['tv', 'Televisions'], ['fridge', 'Refrigerators'], ['washer', 'Washing machines']]
+function fromRooms(kinds, r) {
+  const lived = (r.bed || 0) + (r.hall || 0) + (r.dining || 0) + (r.study || 0)
+  const want = [
+    ['fan', lived], ['light', 2 * lived + (r.kitchen || 0) + (r.bath || 0)],
+    ...HOME_KIT.map(([k]) => [k, r[k] || 0]),
+    ['mixer', r.kitchen ? 1 : 0], ['iron', 1], ['router', 1],
+  ]
+  return want.filter(([k, n]) => n > 0 && kinds[k]).map(([k, n]) => ({ ...make(kinds[k]), qty: n }))
+}
+function RoomStart({ kinds, onMake }) {
+  const t = useT()
+  const [r, setR] = useState({ ...ROOMSETS.home.start, ac: 0, cooler: 1, geyser: 1, tv: 1, fridge: 1, washer: 1 })
+  const rows = [...ROOMSETS.home.rooms.map(([id, label]) => [id, label]), ...HOME_KIT]
+  return (
+    <details className="card room-start">
+      <summary><Icon name="home" /> <b>{t('Start from my home’s rooms')}</b> <span className="mute">{t('Count the rooms and the big appliances; we write the list for you.')}</span></summary>
+      <div className="rooms">
+        {rows.map(([id, label]) => (
+          <div className="room-row" key={id}>
+            <span className="room-name"><b>{t(label)}</b></span>
+            <span className="counter">
+              <button type="button" onClick={() => setR(x => ({ ...x, [id]: Math.max(0, (x[id] || 0) - 1) }))} disabled={!r[id]} aria-label={`${t('Fewer')}: ${t(label)}`}>−</button>
+              <input id={`hk-${id}`} type="number" min="0" max="50" value={r[id] || 0} aria-label={t(label)} onChange={e => setR(x => ({ ...x, [id]: Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) }))} />
+              <button type="button" onClick={() => setR(x => ({ ...x, [id]: Math.min(50, (x[id] || 0) + 1) }))} aria-label={`${t('More')}: ${t(label)}`}>+</button>
+            </span>
+          </div>))}
+      </div>
+      <div className="step-nav"><span className="mute small">{t('About')} {fmt(roomsArea('home', r))} m²</span>
+        <button type="button" className="btn primary" onClick={() => onMake(fromRooms(kinds, r), roomsArea('home', r))}>{t('Make my appliance list')}</button></div>
+    </details>
+  )
+}
+
 export default function Appliances() {
   const { meta } = useAuth()
   const loc = useLocation()
@@ -154,6 +192,7 @@ export default function Appliances() {
           <AreaField id="aarea" label="Floor area (optional)" value={area} onChange={setArea} hint="Add it to compare your plan with similar real buildings." />
         </div>
       </div>
+      {list && type === 'House' && <RoomStart kinds={kinds} onMake={(l, a) => { setList(l); setArea(String(Math.round(a))) }} />}
       {!list ? (err ? null : <Skeleton rows={2} height="9rem" />) : <>
         <div className="appl-list">
           {list.map(a => <Row key={a.id} k={kinds[a.kind]} a={a} set={n => setList(l => l.map(x => (x.id === a.id ? n : x)))} remove={() => setList(l => l.filter(x => x.id !== a.id))} />)}

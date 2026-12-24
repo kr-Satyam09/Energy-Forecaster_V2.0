@@ -62,6 +62,13 @@ data/           local only, never committed (raw + processed datasets)
 - **The meter (landing page):** pick a city and a kind of building (office, school, shop, clinic,
   hostel) and a meter display shows the units for the next 7 days, with bill-style bars you can tap
   for each day. No account, nothing saved, rate-limited, and clearly labelled as a typical building.
+- **Count the rooms, not square metres:** every size question starts with rooms (bedrooms, hall,
+  kitchen for a home; classrooms and labs for a school; desks and cabins for an office…). The area,
+  walls and corridors included, is worked out for you. Details: [`docs/rooms.md`](docs/rooms.md).
+- **Homes:** choose "Home", count the rooms and say how many ACs and geysers. A separate home model,
+  trained on 139 real Indian homes and flats (eMARC and IIT Bombay), forecasts each day, with an
+  hour-by-hour shape from Indian homes. Details and honest test results: [`docs/homes.md`](docs/homes.md).
+  The appliance planner can also write the appliance list from your rooms.
 - **Wide screens used well:** forms have a side panel with your answers so far and a tip; settings
   and profile use two columns; sign out is always visible at the bottom of the menu.
 - **Motion with a purpose:** a short welcome after signing in, steps that slide the way you are going,
@@ -108,6 +115,17 @@ python ml/india/build_household_norms.py   # eMARC -> models/household_norms.jso
 Data: Rashid, Singh & Singh (2019), *I-BLEND, a campus scale commercial and residential buildings
 electrical energy dataset*, figshare, https://doi.org/10.6084/m9.figshare.c.3893581.v1
 (paper: https://doi.org/10.1038/sdata.2019.15).
+
+### On Indian homes
+
+Home model `home-1.0.0` (no weather yet), tested on homes it never saw: 139 homes, a 14-day
+forecast every 14 days from each home's past 30 days.
+
+| | Daily error | 14-day total |
+|---|---|---|
+| Without a bill (typical for the home's type and season) | 47.0% | 44.3% |
+| Baseline: "last month again" | 23.1% | 16.9% |
+| With last month's bill | **22.2%** | **15.8%** |
 
 ## Security
 

@@ -2,9 +2,10 @@ import React, { useState } from 'react'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { CategoryPicker, Computing, PlanResult } from '../components/results.jsx'
-import { AreaField, FormAside, Icon, PlaceSearch } from '../components/ui.jsx'
+import { FormAside, Icon, PlaceSearch } from '../components/ui.jsx'
 import { useRun } from './NewForecast.jsx'
 import { CAT_HI, useT } from '../i18n.js'
+import SizeField from '../components/Rooms.jsx'
 
 export default function Plan() {
   const t = useT()
@@ -16,7 +17,7 @@ export default function Plan() {
 
   const submit = e => {
     e.preventDefault()
-    const msg = !f.category ? 'Choose a building type.' : !(Number(f.area) >= 10) ? 'Enter the planned floor area (at least 10 m², or 108 ft²).' : !f.place ? 'Search for the city and pick it from the list.' : ''
+    const msg = !f.category ? 'Choose a building type.' : !(Number(f.area) >= 10) ? (f.size?.mode === 'area' || !f.size ? 'Enter the planned floor area (at least 10 m², or 108 ft²).' : 'Add the rooms: at least one.') : !f.place ? 'Search for the city and pick it from the list.' : ''
     setErr(msg); if (msg) return
     run.start(() => api('/api/plan', { method: 'POST', body: { category: f.category, floor_area_m2: Number(f.area), year_built: f.year ? Number(f.year) : null, location: f.place } }))
   }
@@ -41,9 +42,7 @@ export default function Plan() {
         <h2>{t('What will you build?')}</h2>
         {meta ? <CategoryPicker categories={meta.categories} value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
         <h2 className="h2-gap">{t('How big will it be?')}</h2>
-        <div className="row2">
-          <AreaField id="parea" label={t('Planned floor area')} value={f.area} onChange={v => set('area', v)} placeholder="For example 400" hint={t('All floors added together.')} helper />
-        </div>
+        <SizeField category={f.category} value={f.size} idPrefix="parea" onChange={sz => setF(s => ({ ...s, size: sz, area: sz.area || '' }))} />
         <details className="more-details"><summary>{t('More details (optional)')}</summary>
           <label className="field narrow-field"><span>Year it opens</span><input id="pyear" type="number" min="1800" max={new Date().getFullYear() + 5} value={f.year} onChange={e => set('year', e.target.value)} /><small>Newer buildings often use a little less. Leave it blank if you’re not sure.</small></label>
         </details>

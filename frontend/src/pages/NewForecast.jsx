@@ -2,19 +2,45 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api, fmt } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { CategoryPicker, Computing, ForecastResult } from '../components/results.jsx'
-import { AreaField, FormAside, Icon, PlaceSearch, StepSlide } from '../components/ui.jsx'
+import { FormAside, Icon, PlaceSearch, StepSlide } from '../components/ui.jsx'
 import { CAT_HI as catHi, useT } from '../i18n.js'
+import SizeField from '../components/Rooms.jsx'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d) }
 const TODAY = iso(new Date())
 const STEPS = ['Building', 'Place', 'Days', 'Your usage']
 const TIPS = [
-  'Not sure of the floor area? A rough figure is fine. If you add a bill later, it sets the level anyway.',
+  'Just count the rooms: we add the walls and corridors. A rough count is fine; a bill, if you add one, sets the level anyway.',
   'Any city or town works. We fetch its weather for each day, so you never type a temperature.',
   'Pick a past week if you want to compare the forecast with your meter afterwards.',
   'A bill makes the forecast about 4 times closer. Daily readings make it closer still.',
 ]
+/* What a home has: these decide which kind of Indian home it is compared with, and how it reacts to heat. */
+const HAS = [['ac', 'Air conditioners', 20], ['cooler', 'Air coolers', 20], ['geyser', 'Geysers', 10], ['people', 'People living here', 50]]
+function HomeHas({ value, onChange }) {
+  const t = useT()
+  return (
+    <div className="home-has">
+      <h3>{t('What does the home have?')}</h3>
+      <div className="rooms">
+        {HAS.map(([k, label, max]) => {
+          const n = Number(value?.[k]) || 0, min = k === 'people' ? 1 : 0
+          return (
+            <div className="room-row" key={k}>
+              <span className="room-name"><b>{t(label)}</b></span>
+              <span className="counter">
+                <button type="button" disabled={n <= min} aria-label={`${t('Fewer')}: ${t(label)}`} onClick={() => onChange({ ...value, [k]: Math.max(min, n - 1) })}>−</button>
+                <input id={`has-${k}`} type="number" min={min} max={max} value={n} aria-label={t(label)} onChange={e => onChange({ ...value, [k]: Math.max(min, Math.min(max, Math.round(Number(e.target.value) || 0))) })} />
+                <button type="button" disabled={n >= max} aria-label={`${t('More')}: ${t(label)}`} onClick={() => onChange({ ...value, [k]: Math.min(max, n + 1) })}>+</button>
+              </span>
+            </div>)
+        })}
+      </div>
+      <p className="why"><Icon name="info" size={16} /><span>{t('An AC changes a home’s bill the most, then a geyser. We compare your home with real Indian homes that have the same.')}</span></p>
+    </div>
+  )
+}
 const Why = ({ children }) => <p className="why"><Icon name="info" size={16} /><span>{children}</span></p>
 
 export function useRun() {
@@ -36,14 +62,14 @@ export default function NewForecast() {
   const t = useT()
   const { meta } = useAuth()
   const [step, setStep] = useState(0)
-  const [f, setF] = useState({ custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
+  const [f, setF] = useState({ home: { ac: 0, geyser: 1, cooler: 0, people: 4 }, custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   const run = useRun()
   const [stepErr, setStepErr] = useState('')
 
   const check = i => {
     if (i === 0 && !f.category) return 'Choose a building type.'
-    if (i === 0 && !(Number(f.area) >= 10)) return 'Enter the floor area (at least 10 m², or 108 ft²).'
+    if (i === 0 && !(Number(f.area) >= 10)) return f.size?.mode === 'area' || !f.size ? 'Enter the floor area (at least 10 m², or 108 ft²).' : 'Add the rooms: at least one.'
     if (i === 1 && !f.place) return 'Search for your city and pick it from the list.'
     if (i === 3 && f.extra === 'bill' && !(Number(f.kwh) > 0)) return 'Enter the kWh (units) from your bill.'
     if (i === 3 && f.extra === 'readings' && (readings.length < 14 || readings.length > 31)) return `Enter 14 to 31 daily readings. You have ${readings.length}.`
@@ -55,6 +81,7 @@ export default function NewForecast() {
   const submit = () => {
     const e = check(3); setStepErr(e); if (e) return
     const body = { category: f.category, floor_area_m2: Number(f.area), year_built: f.year ? Number(f.year) : null, location: f.place, start_date: f.start, days: Number(f.days),
+      ...(f.category === 'Home' ? { home: f.home } : {}),
       bill: f.extra === 'bill' ? { kwh: Number(f.kwh), start_date: f.bs, end_date: f.be } : null,
       readings: f.extra === 'readings' ? { end_date: f.rEnd, kwh: readings } : null }
     run.start(() => api('/api/forecast', { method: 'POST', body }))
@@ -94,11 +121,11 @@ export default function NewForecast() {
         {step === 0 && <>
           <h2>{t('What kind of building is it?')}</h2>
           <Why>{t('Different buildings use electricity differently: a hostel peaks at night, an office in the afternoon.')}</Why>
-          {meta ? <CategoryPicker categories={meta.categories} value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
+          {meta ? <CategoryPicker categories={[...(meta.home_available ? [{ name: 'Home', description: t('A flat or a house: where you live'), confidence: 'normal' }] : []), ...meta.categories]}
+            value={f.category} onChange={v => set('category', v)} /> : <p className="mute">Loading building types…</p>}
           <h2 className="h2-gap">{t('How big is it?')}</h2>
-          <div className="row2">
-            <AreaField id="area" label={t('Floor area')} value={f.area} onChange={v => set('area', v)} placeholder="For example 2500" hint={t('All floors added together.')} helper />
-          </div>
+          <SizeField category={f.category} value={f.size} idPrefix="area" onChange={sz => setF(s => ({ ...s, size: sz, area: sz.area || '' }))} />
+          {f.category === 'Home' && <HomeHas value={f.home} onChange={h => set('home', h)} />}
           <details className="more-details"><summary>{t('More details (optional)')}</summary>
             <label className="field narrow-field"><span>Year it was built</span><input id="year" type="number" min="1800" max={new Date().getFullYear()} value={f.year} onChange={e => set('year', e.target.value)} placeholder="For example 2005" /><small>Newer buildings often use a little less. Leave it blank if you’re not sure.</small></label>
           </details>
@@ -152,8 +179,8 @@ export default function NewForecast() {
           </div>}
         </>}
         {step === 3 && <div className="review"><Icon name="check" size={18} /><span><b>{t('Ready:')}</b> {t.lang === 'hi'
-          ? `${f.place ? `${f.place.label.split(',')[0]} में ` : ''}${f.category ? `${catHi[f.category] || f.category} की इमारत` : 'इमारत'}${f.area ? `, ${fmt(f.area)} m²` : ''}, ${new Date(f.start + 'T00:00:00').toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' })} से ${Number(f.days)} दिन${f.extra === 'bill' ? ', आपके बिल के साथ' : f.extra === 'readings' ? ', आपकी रोज़ की रीडिंग के साथ' : ''}।`
-          : `${f.category ? (f.category === 'Other' ? 'a building' : `${/^[aeiou]/i.test(f.category) ? 'an' : 'a'} ${f.category.toLowerCase()} building`) : 'a building'}${f.area ? ` of ${fmt(f.area)} m²` : ''}${f.place ? ` in ${f.place.label.split(',')[0]}` : ''}, ${Number(f.days)} ${Number(f.days) === 1 ? 'day' : 'days'} from ${new Date(f.start + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${f.extra === 'bill' ? ', using your bill' : f.extra === 'readings' ? ', using your daily readings' : ''}.`}</span></div>}
+          ? `${f.place ? `${f.place.label.split(',')[0]} में ` : ''}${f.category === 'Home' ? 'घर' : f.category ? `${catHi[f.category] || f.category} की इमारत` : 'इमारत'}${f.area ? `, ${fmt(f.area)} m²` : ''}, ${new Date(f.start + 'T00:00:00').toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' })} से ${Number(f.days)} दिन${f.extra === 'bill' ? ', आपके बिल के साथ' : f.extra === 'readings' ? ', आपकी रोज़ की रीडिंग के साथ' : ''}।`
+          : `${f.category ? (f.category === 'Home' ? 'a home' : f.category === 'Other' ? 'a building' : `${/^[aeiou]/i.test(f.category) ? 'an' : 'a'} ${f.category.toLowerCase()} building`) : 'a building'}${f.area ? ` of ${fmt(f.area)} m²` : ''}${f.place ? ` in ${f.place.label.split(',')[0]}` : ''}, ${Number(f.days)} ${Number(f.days) === 1 ? 'day' : 'days'} from ${new Date(f.start + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${f.extra === 'bill' ? ', using your bill' : f.extra === 'readings' ? ', using your daily readings' : ''}.`}</span></div>}
         </StepSlide>
         {(stepErr || run.err) && <p className="err" role="alert">{stepErr || run.err}</p>}
         <div className="step-nav">

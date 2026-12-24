@@ -5,7 +5,7 @@ import { periodBill, rupees, yearBills } from '../tariff.js'
 import { getPrefs, setPrefs } from '../prefs.js'
 import Watt from './Watt.jsx'
 import { ApplianceStory, BillStory, ForecastStory, PlanStory } from './story.jsx'
-import { api, fmt } from '../api.js'
+import { api, fmt, units } from '../api.js'
 import { CAT_HI, useT } from '../i18n.js'
 import FlowMap from './FlowMap.jsx'
 import { CountUp, DailyChart, Icon, MonthCombo, Notices, Sparkle } from './ui.jsx'
@@ -170,7 +170,7 @@ function ActualsCard({ r, cmp, onSaved }) {
           {past.map(d => (
             <label key={d.date} className="act-row">
               <span>{shortDay(d.date)}</span>
-              <span className="mute narrow">{fmt(d.kwh)} <small>({fmt(d.low)} to {fmt(d.high)})</small></span>
+              <span className="mute narrow">{units(d.kwh)} <small>({units(d.low)} to {units(d.high)})</small></span>
               <input type="number" min="0" step="any" inputMode="decimal" value={vals[d.date]} aria-label={`Meter reading for ${shortDay(d.date)} in kWh`}
                 onChange={e => setVals(v => ({ ...v, [d.date]: e.target.value }))} />
             </label>))}
@@ -223,11 +223,11 @@ export function ForecastResult({ r }) {
       <div className="daylist" role="listbox" aria-label="Days">{r.days.map((d, i) => (
         <button type="button" role="option" aria-selected={i === sel} key={d.date} className="day" onClick={() => setSel(i)}>
           <b>{new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })}</b>
-          <span className="dk">{fmt(d.kwh)} kWh</span>
+          <span className="dk">{units(d.kwh)} kWh</span>
           <span className="mute narrow">{d.temp_min}° to {d.temp_max}°C</span>
           {d.humidity != null && <span className="mute narrow">Humidity {d.humidity}%</span>}
         </button>))}</div>
-      <HourlyCurve profile={r.hourly} dayKwh={sd.kwh} weekend={sdate.getDay() === 0 || sdate.getDay() === 6}
+      <HourlyCurve profile={r.hourly} home={r.category === 'Home'} dayKwh={sd.kwh} weekend={sdate.getDay() === 0 || sdate.getDay() === 6}
         title={`Hour by hour on ${sdate.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}`} />
       <BillPanel kind="period" units={r.total_kwh} days={r.days.length} low={r.total_low} high={r.total_high} />
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}

@@ -82,4 +82,6 @@ async function once(path, { method = 'GET', body, retry = true } = {}) {
   return data
 }
 
+// units: one decimal for small amounts (a home's day: 4.4 kWh), whole numbers above 20
+export const units = n => fmt(n, Math.abs(Number(n)) < 20 ? 1 : 0)
 export const fmt = (n, d = 0) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d })

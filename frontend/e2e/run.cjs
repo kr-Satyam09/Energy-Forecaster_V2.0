@@ -121,7 +121,14 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   })
   await step('forecast with a bill, hourly curve and bill estimate', async () => {
     await p.click('.side a[href="/app/forecast"]')
-    await p.click('.cat:has-text("Office")'); await p.fill('#area', '2500'); await p.click('text=Continue')
+    await p.click('.cat:has-text("Office")')
+    // counting rooms is the default way to give the size
+    assert.equal(await p.locator('.size-mode button[aria-pressed=true]').innerText(), 'Count the rooms')
+    await p.fill('#room-area-desk', '40'); await p.click('button[aria-label="More: Meeting room"]')
+    assert.match(await p.locator('.room-total').innerText(), /Floor area about [\d,]+ m²/)
+    assert.match(await p.locator('.faside-rows').innerText(), /Office, [\d,]+ m²/)
+    await a11y(p, 'size by rooms'); await shot('16-rooms')
+    await p.click('.size-mode button:has-text("I know the area")'); await p.fill('#area', '2500'); await p.click('text=Continue')
     await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Continue'); await p.click('text=Continue')
     await p.click('.choice:has-text("I have last month’s bill")'); await p.fill('#kwh', '31000')
     assert.match(await p.locator('.review').innerText(), /an office building of 2,500 m² in Dehradun, 7 days .* using your bill/)
@@ -150,8 +157,27 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('.show-switch button:has-text("Units")')
     assert.match(await p.locator('.kpi.main b').innerText(), /kWh/)
   })
+  await step('a home: 3 rooms, a kitchen and a bathroom, with a geyser', async () => {
+    await p.click('.side a[href="/app/history"]'); await p.click('.side a[href="/app/forecast"]')
+    await p.click('.cat:has-text("Home")')
+    await p.click('button[aria-label="More: Bedroom"]')                       // 3 bedrooms + hall, kitchen, bathroom
+    assert.match(await p.locator('.room-total').innerText(), /Floor area about 69 m²/)
+    assert.equal(await p.locator('#has-geyser').inputValue(), '1')
+    await p.click('text=Continue')
+    await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Continue'); await p.click('text=Continue')
+    assert.match(await p.locator('.review').innerText(), /a home of 69 m² in Dehradun/)
+    await p.click('text=Show my forecast'); await p.waitForSelector('.result', { timeout: 15000 })
+    assert.match(await p.locator('.res-head').innerText(), /Home/)
+    await p.waitForTimeout(1600)                                          // numbers count up
+    const perDay = Number((await p.locator('.kpi').nth(1).innerText()).match(/[\d,.]+/)[0].replace(/,/g, ''))
+    assert.ok(perDay > 1 && perDay < 30, `a home uses a few units a day, got ${perDay}`)
+    await p.click('.day >> nth=1'); await p.waitForSelector('.hourly')
+    assert.match(await p.locator('.hourly').innerText(), /real Indian homes/)
+    await a11y(p, 'home forecast'); await shot('18-home-forecast')
+  })
   await step('area in square feet is sent as square metres', async () => {
     await p.click('.side a[href="/app/plan"]'); await p.click('.cat:has-text("Education")')
+    await p.click('.size-mode button:has-text("I know the area")')
     await p.click('.unit-switch button:has-text("ft²")'); await p.fill('#parea', '10764')
     assert.match(await p.locator('.field:has(#parea) small').innerText(), /1,000 m²/)
     await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Show the yearly estimate')
@@ -162,8 +188,17 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.locator('.combo').scrollIntoViewIfNeeded(); await a11y(p, 'plan result'); await shot('03-plan-month-chart')
     await p.click('.unit-switch button:has-text("m²")').catch(() => {})
   })
-  await step('appliance planner: choose by size and stars, no watts', async () => {
+  await step('appliance planner: start from my home’s rooms', async () => {
     await p.click('.side a[href="/app/appliances"]'); await p.waitForSelector('.appl')
+    await p.click('.room-start summary'); await p.click('button[aria-label="More: Bedroom"]'); await p.click('button[aria-label="More: Air conditioners"]')
+    await p.click('text=Make my appliance list')
+    const names = await p.locator('.appl').allInnerTexts()
+    assert.ok(names.some(n => /Air conditioner/.test(n)) && names.some(n => /Ceiling fan/.test(n)) && names.some(n => /Geyser/.test(n)), 'list made from rooms')
+    assert.ok(Number(await p.locator('#aarea').inputValue()) > 50, 'area filled from the rooms')
+    await shot('17-appliances-from-rooms')
+  })
+  await step('appliance planner: choose by size and stars, no watts', async () => {
+    await p.click('.side a[href="/app/history"]'); await p.click('.side a[href="/app/appliances"]'); await p.waitForSelector('.appl')
     assert.equal(await p.locator('.appl label:has-text("Watts each (on the box)")').count(), 1)   // only lights take watts
     await p.click('text=+ Add an appliance'); await p.click('.chip:has-text("Air conditioner")')
     const ac = p.locator('.appl').last()
@@ -189,9 +224,9 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     assert.ok(await p.locator('.plan-vs .pv-row').count() === 2 && await p.locator('.reasons li').count() >= 1)
     await a11y(p, 'bill check result'); await shot('09-bill-result')
   })
-  await step('history lists all four kinds', async () => {
+  await step('history lists all four kinds (and the home forecast)', async () => {
     await p.click('.side a[href="/app/history"]'); await p.waitForSelector('.hrow')
-    assert.equal(await p.locator('.hrow').count(), 4); await a11y(p, 'history')
+    assert.equal(await p.locator('.hrow').count(), 5); await a11y(p, 'history')
   })
   await step('short screen: sign out is visible without scrolling', async () => {
     await p.setViewportSize({ width: 1280, height: 600 })
