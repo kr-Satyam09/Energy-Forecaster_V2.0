@@ -48,6 +48,27 @@ def position(value: float, q: dict) -> float:
     return min(99.0, 90 + 10 * (value - pts[-1][1]) / max(pts[-1][1] - pts[-2][1], 1e-9))
 
 
+# What a bill can plausibly say. Outside these, the units or dates are probably wrong (a misread
+# photo, a typo, the wrong file), so the result says so instead of cheering a "low bill".
+HOME_MIN_PER_DAY, HOME_MAX_PER_DAY = 0.5, 60.0      # a fridge alone uses about 1 unit a day
+EUI_RANGE = (10.0, 2000.0)                           # kWh per m2 a year, the same limits as the model's data
+
+
+def plausibility(per_day: float, home: bool, floor_area_m2: float | None = None) -> list[str]:
+    if home:
+        if per_day < HOME_MIN_PER_DAY:
+            return [f"That is only {per_day:.2f} units a day. Even a fridge alone uses about 1 unit a day, "
+                    "so check the units and the dates on the bill (unless the home was empty)."]
+        if per_day > HOME_MAX_PER_DAY:
+            return [f"That is about {per_day:,.0f} units a day, a lot for one home. Check the units and the dates on the bill."]
+        return []
+    yearly = per_day * 365 / floor_area_m2
+    if not EUI_RANGE[0] <= yearly <= EUI_RANGE[1]:
+        return [f"That works out to {yearly:,.0f} kWh per m² a year, which is unusual for buildings in our data "
+                f"({EUI_RANGE[0]:.0f}–{EUI_RANGE[1]:.0f}). Check the units, the dates and the floor area."]
+    return []
+
+
 def verdict(pos: float) -> str:
     if pos < 25:
         return "low"

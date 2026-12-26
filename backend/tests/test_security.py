@@ -1,5 +1,6 @@
 """Cross-cutting protections: CSRF, origin check, body size, headers, config guards."""
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.config import Settings
@@ -48,8 +49,34 @@ def test_security_headers(client):
 
 def test_website_csp_allows_only_own_files_and_google_photos(client):
     h = client.get("/some-page").headers
-    assert "script-src 'self'" in h["content-security-policy"]
-    assert "lh3.googleusercontent.com" in h["content-security-policy"]
+    csp = h["content-security-policy"]
+    assert "script-src 'self'" in csp
+    assert "lh3.googleusercontent.com" in csp
+    # the bill reader may compile WebAssembly, but JavaScript eval, inline code and blob workers stay blocked
+    assert "'wasm-unsafe-eval'" in csp and "worker-src 'self';" in csp
+    assert "'unsafe-eval'" not in csp and "'unsafe-inline'" not in csp and "blob:" not in csp
+
+
+def test_built_files_are_cached_and_ocr_data_is_raw_bytes(tmp_path, monkeypatch, app_factory):
+    """Hashed assets and the versioned OCR folder are cached for a year; the gzipped language
+    data goes out as plain bytes (the OCR worker unzips it itself); other files are not cached."""
+    import app.main as M
+    site = tmp_path / "static"
+    (site / "assets").mkdir(parents=True)
+    (site / "ocr" / "7.0.0" / "lang").mkdir(parents=True)
+    (site / "index.html").write_text("<!doctype html><title>t</title>")
+    (site / "assets" / "index-abc123.js").write_text("console.log(1)")
+    (site / "ocr" / "7.0.0" / "lang" / "eng.traineddata.gz").write_bytes(b"\x1f\x8bdata")
+    (site / "robots.txt").write_text("User-agent: *")
+    monkeypatch.setattr(M, "STATIC_DIR", site)
+    with TestClient(app_factory()) as c:
+        a = c.get("/assets/index-abc123.js")
+        assert a.status_code == 200 and "immutable" in a.headers["cache-control"]
+        g = c.get("/ocr/7.0.0/lang/eng.traineddata.gz")
+        assert g.content == b"\x1f\x8bdata" and g.headers["content-type"] == "application/octet-stream"
+        assert "content-encoding" not in g.headers and "immutable" in g.headers["cache-control"]
+        assert "cache-control" not in c.get("/robots.txt").headers
+        assert c.get("/ocr/../index.html").text.startswith("<!doctype html>")      # no escaping the folder
 
 
 def test_validation_errors_do_not_echo_input(client):

@@ -6,6 +6,7 @@ import { BillResult } from '../components/results.jsx'
 import { Icon, FormAside } from '../components/ui.jsx'
 import { useT } from '../i18n.js'
 import SizeField from '../components/Rooms.jsx'
+import BillReader, { UnitsWarning } from '../components/BillReader.jsx'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 function lastMonths(n) {          // the previous n whole calendar months
@@ -18,7 +19,14 @@ export default function BillCheck() {
   const t = useT()
   const { meta } = useAuth()
   const [f, setF] = useState({ building: 'home', ac: false, geyser: false, category: '', area: '', units: '', amount: '', ...lastMonths(1), plan: '' })
-  const set = (k, v) => setF(s => ({ ...s, [k]: v }))
+  const [filled, setFilled] = useState({})          // fields filled from a photo or PDF, marked until edited
+  const set = (k, v) => { setF(s => ({ ...s, [k]: v })); setFilled(x => ({ ...x, [k]: false })) }
+  const fromBill = r => {
+    const got = { units: r.units != null ? String(r.units) : null, start: r.start, end: r.end, amount: r.amount != null ? String(r.amount) : null }
+    setF(s => ({ ...s, ...Object.fromEntries(Object.entries(got).filter(([, v]) => v != null)) }))
+    setFilled(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v != null])))
+  }
+  const mark = k => (filled[k] ? 'from-bill' : undefined)
   const [plans, setPlans] = useState([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -47,7 +55,7 @@ export default function BillCheck() {
   return (
     <form className="page rise" onSubmit={submit} noValidate>
       <div className="page-head"><h1 className="page-title">{t('Is my bill normal?')}</h1>
-        <p className="mute">{t('Type in two numbers from your electricity bill. We compare it with real buildings like yours and suggest what might explain a high bill. It takes about a minute.')}</p></div>
+        <p className="mute">{t('Type in two numbers from your electricity bill, or let us read them from a photo. We compare it with real buildings like yours and suggest what might explain a high bill. It takes about a minute.')}</p></div>
 
       <div className="with-aside">
       <div className="stack">
@@ -74,19 +82,21 @@ export default function BillCheck() {
 
       <div className="card step-card">
         <h2><span className="qn">2</span> {t('What does the bill say?')}</h2>
+        <BillReader onUse={fromBill} latest={YESTERDAY} />
         <div className="bill-hint"><Icon name="bill" size={22} />{t.lang === 'hi' ? <span>बिल पर <b>“यूनिट खपत”</b> या <b>“कुल यूनिट”</b> और <b>बिलिंग अवधि</b> (बिल किन तारीख़ों का है) देखें। 1 यूनिट = 1 kWh।</span> : <span>Look for <b>“Units consumed”</b> or <b>“Total units”</b>, and the <b>billing period</b> (the dates the bill covers). One unit is one kWh.</span>}</div>
         <div className="row3 top">
-          <label className="field"><span>{t('Units used (kWh)')}</span><input id="units" type="number" min="0" step="any" inputMode="decimal" value={f.units} onChange={e => set('units', e.target.value)} placeholder="For example 180" /></label>
-          <label className="field"><span>{t('From')}</span><input id="bfrom" type="date" value={f.start} max={YESTERDAY} onChange={e => set('start', e.target.value)} /></label>
-          <label className="field"><span>{t('To')}</span><input id="bto" type="date" value={f.end} max={YESTERDAY} onChange={e => set('end', e.target.value)} /></label>
+          <label className="field"><span>{t('Units used (kWh)')}</span><input id="units" className={mark('units')} type="number" min="0" step="any" inputMode="decimal" value={f.units} onChange={e => set('units', e.target.value)} placeholder="For example 180" /></label>
+          <label className="field"><span>{t('From')}</span><input id="bfrom" className={mark('start')} type="date" value={f.start} max={YESTERDAY} onChange={e => set('start', e.target.value)} /></label>
+          <label className="field"><span>{t('To')}</span><input id="bto" className={mark('end')} type="date" value={f.end} max={YESTERDAY} onChange={e => set('end', e.target.value)} /></label>
         </div>
+        <UnitsWarning units={f.units} days={days} home={f.building === 'home'} area={f.area} />
         <div className="quick" role="group" aria-label="Quick periods">
           <span className="mute small">{t('Quick:')}</span>
-          <button type="button" className="chip" onClick={() => setF(s => ({ ...s, ...lastMonths(1) }))}>{t('Last month')}</button>
-          <button type="button" className="chip" onClick={() => setF(s => ({ ...s, ...lastMonths(2) }))}>{t('Last 2 months')}</button>
+          <button type="button" className="chip" onClick={() => { setF(s => ({ ...s, ...lastMonths(1) })); setFilled(x => ({ ...x, start: false, end: false })) }}>{t('Last month')}</button>
+          <button type="button" className="chip" onClick={() => { setF(s => ({ ...s, ...lastMonths(2) })); setFilled(x => ({ ...x, start: false, end: false })) }}>{t('Last 2 months')}</button>
           <span className="mute small">{days > 0 ? `${days} days` : ''}</span>
         </div>
-        <label className="field narrow-field"><span>{t('Amount to pay in ₹')} <span className="mute">{t('(optional)')}</span></span><input id="amount" type="number" min="0" step="any" inputMode="decimal" value={f.amount} onChange={e => set('amount', e.target.value)} placeholder="For example 1450" />
+        <label className="field narrow-field"><span>{t('Amount to pay in ₹')} <span className="mute">{t('(optional)')}</span></span><input id="amount" className={mark('amount')} type="number" min="0" step="any" inputMode="decimal" value={f.amount} onChange={e => set('amount', e.target.value)} placeholder="For example 1450" />
           <small>{t('We use it only to show what you pay per unit.')}</small></label>
       </div>
 

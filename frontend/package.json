@@ -7,14 +7,18 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/tariff.test.js tests/api.test.js tests/rooms.test.js",
+    "test": "node --test tests/tariff.test.js tests/api.test.js tests/rooms.test.js tests/billread.test.js tests/speech.test.js tests/sanity.test.js",
     "e2e": "node e2e/run.cjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.18.8"
+    "react-router-dom": "^7.18.8",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",

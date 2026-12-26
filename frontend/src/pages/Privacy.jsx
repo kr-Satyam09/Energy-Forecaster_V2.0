@@ -25,6 +25,15 @@ export default function Privacy() {
           <li>The site's admin can see totals, feedback (rating, comment and building type) and overall accuracy figures worked out from everyone’s meter readings, but not your email, name, location or individual readings.</li>
           <li>To fetch weather, the place you choose (its coordinates) is sent to Open-Meteo. Nothing else about you is sent to them.</li>
         </ul>
+        <h2>Bill photos and PDFs</h2>
+        <ul>
+          <li>When you let {BRAND} read a bill from a photo or PDF, it is read <b>inside your browser</b>, on your own device. The file, the text read from it and any PDF password are <b>never uploaded or saved</b>. Only the numbers you choose to use (units, dates, amount) are sent, the same as if you had typed them.</li>
+          <li>The reading software comes from this site, not from another company, and your browser keeps it for next time.</li>
+        </ul>
+        <h2>Listen</h2>
+        <ul>
+          <li>“Listen” uses the voices on your device. Nothing is sent to {BRAND}. {BRAND} picks the clearest voice your device offers; some of these are online voices from the device’s maker (such as Google, Microsoft or Apple), which receive the text of the summary being read. Online voices are marked “online” in the voice list, and you can choose another one there.</li>
+        </ul>
         <h2>Your choices</h2>
         <ul>
           <li>Download all your data from Settings at any time.</li>

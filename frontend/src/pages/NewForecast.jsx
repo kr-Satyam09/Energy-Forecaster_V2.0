@@ -5,6 +5,7 @@ import { CategoryPicker, Computing, ForecastResult } from '../components/results
 import { FormAside, Icon, PlaceSearch, StepSlide } from '../components/ui.jsx'
 import { CAT_HI as catHi, useT } from '../i18n.js'
 import SizeField from '../components/Rooms.jsx'
+import BillReader, { UnitsWarning } from '../components/BillReader.jsx'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d) }
@@ -76,7 +77,8 @@ export default function NewForecast() {
   const { meta } = useAuth()
   const [step, setStep] = useState(0)
   const [f, setF] = useState({ home: HOME_START, custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
-  const set = (k, v) => setF(s => ({ ...s, [k]: v }))
+  const [filled, setFilled] = useState({})          // bill fields filled from a photo or PDF, marked until edited
+  const set = (k, v) => { setF(s => ({ ...s, [k]: v })); if (filled[k]) setFilled(x => ({ ...x, [k]: false })) }
   const run = useRun()
   const [stepErr, setStepErr] = useState('')
 
@@ -183,13 +185,16 @@ export default function NewForecast() {
                 {readings.length > 1 && readings.every(v => v >= 0) && <div className="spark" aria-hidden="true">{readings.slice(-31).map((v, i) => <span key={i} style={{ height: `${(v / Math.max(...readings)) * 100}%` }} />)}</div>}</div>
             </div>
           </div>}
+          {f.extra === 'bill' && <BillReader amount={false} oldest={addDays(TODAY, -92)} latest={addDays(TODAY, -1)}
+            onUse={r => { setF(s => ({ ...s, ...(r.units != null && { kwh: String(r.units) }), ...(r.start && { bs: r.start, be: r.end }) })); setFilled({ kwh: r.units != null, bs: !!r.start, be: !!r.start }) }} />}
           {f.extra === 'bill' && <div className="row3 top">
-            <label className="field"><span>{t('Units used (kWh)')}</span><input id="kwh" type="number" min="0" step="any" inputMode="decimal" value={f.kwh} onChange={e => set('kwh', e.target.value)} />
+            <label className="field"><span>{t('Units used (kWh)')}</span><input id="kwh" className={filled.kwh ? 'from-bill' : undefined} type="number" min="0" step="any" inputMode="decimal" value={f.kwh} onChange={e => set('kwh', e.target.value)} />
               <small>On the bill: “units consumed” or “total units”. 1 unit = 1 kWh.</small></label>
-            <label className="field"><span>Bill period: from</span><input id="bs" type="date" value={f.bs} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('bs', e.target.value)} /></label>
-            <label className="field"><span>to</span><input id="be" type="date" value={f.be} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('be', e.target.value)} />
+            <label className="field"><span>Bill period: from</span><input id="bs" className={filled.bs ? 'from-bill' : undefined} type="date" value={f.bs} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('bs', e.target.value)} /></label>
+            <label className="field"><span>to</span><input id="be" className={filled.be ? 'from-bill' : undefined} type="date" value={f.be} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('be', e.target.value)} />
               <small>7 to 62 days, ending in the last 3 months.</small></label>
           </div>}
+          {f.extra === 'bill' && <UnitsWarning units={f.kwh} days={f.bs && f.be ? Math.round((new Date(f.be) - new Date(f.bs)) / 864e5) + 1 : 0} home={f.category === 'Home'} area={f.area} />}
         </>}
         {step === 3 && <div className="review"><Icon name="check" size={18} /><span><b>{t('Ready:')}</b> {t.lang === 'hi'
           ? `${f.place ? `${f.place.label.split(',')[0]} में ` : ''}${f.category === 'Home' ? 'घर' : f.category ? `${catHi[f.category] || f.category} की इमारत` : 'इमारत'}${f.area ? `, ${fmt(f.area)} m²` : ''}, ${new Date(f.start + 'T00:00:00').toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' })} से ${Number(f.days)} दिन${f.extra === 'bill' ? ', आपके बिल के साथ' : f.extra === 'readings' ? ', आपकी रोज़ की रीडिंग के साथ' : ''}।`

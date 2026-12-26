@@ -85,6 +85,8 @@ def bill_check(request: Request, body: BillIn, db: DB = Depends(get_db), user: U
         "typical_per_month": {k: round(v * B.DAYS_PER_MONTH, 1) for k, v in q.items() if k.startswith("p")},
         "seasons": q.get("seasons", []), "compared_with": compared, "plan": None,
     }
+    out["warnings"] = B.plausibility(per_day, home, body.floor_area_m2)
+    out["check_units"] = bool(out["warnings"])
 
     breakdown = []
     gap = None

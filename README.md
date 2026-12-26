@@ -35,7 +35,20 @@ data/           local only, never committed (raw + processed datasets)
   [`docs/appliance_sources.md`](docs/appliance_sources.md).
 - **Charts:** daily forecasts as a line with a likely-range band; month by month as bars for units
   with the ₹ bill (or temperature) as a line on a second axis; hour by hour as a smooth curve.
-- **Is my bill normal?** Enter the units and dates from an electricity bill. Homes are compared with
+- **Read a bill from a photo or PDF:** in "Is my bill normal?" and in the forecast's bill step, pick a
+  photo or PDF of the bill. It is read **inside the browser** (Tesseract OCR for photos, pdf.js for
+  PDFs, English and Hindi labels), so the bill is never uploaded. The units, bill period and amount are
+  shown next to the picture, marked "looks right" or "please check", and filled in only when you
+  press "Use these". Password-locked e-bills can be opened with their password, which also stays on
+  the device. How it works and its limits: [`docs/bill_reading.md`](docs/bill_reading.md).
+- **Listen:** every result's summary has a Listen button. Watt reads it aloud in English or Hindi with
+  a voice on the device, highlighting the paragraph being read, with Pause, Stop, three speeds and a
+  choice of voice (the clearest Indian English or Hindi voice is picked first; online voices are
+  marked). Words are said the Indian way ("geyser" as gee-zer, "AC" as A C).
+- **Checks that the numbers make sense:** a page that isn't a bill is recognised as such, and units
+  that can't be right for the building (say, 1 unit in a month for a home) get a warning as you type
+  and a "please check these units" result instead of a confident wrong answer.
+- **Is my bill normal?** Enter the units and dates from an electricity bill (or read them from a photo). Homes are compared with
   116 real Indian homes measured daily by Prayas (Energy Group)'s eMARC meters (Maharashtra and
   Uttar Pradesh, 2018–2020), matched on AC and geyser ownership and season; other buildings with the
   model's typical use per m². With an appliance list, it shows how much of the bill the appliances
@@ -61,9 +74,9 @@ data/           local only, never committed (raw + processed datasets)
   like AC, kWh and unit, stay as they are.
 - **Printable report:** "Print or save as PDF" on any result gives a clean light page with a title,
   the date, the numbers, the charts and the limits of the estimate.
-- **Landing page:** a dark "night" opening with a moving 3D dotted landscape, a live 7-day forecast card
-  (a typical office in Dehradun, real weather, clearly labelled), four real numbers that count up, and a
-  grid of tiles that each show a feature in motion. All motion stops in calm mode or with "reduce motion".
+- **Landing page:** a dark "night" opening with a moving 3D dotted landscape, four real numbers that
+  count up, and a grid of tiles that each show a feature in motion (the forecast tile uses a live
+  7-day forecast for a typical office in Dehradun). All motion stops in calm mode or with "reduce motion".
 - **Count the rooms, not square metres:** every size question starts with rooms (bedrooms, hall,
   kitchen for a home; classrooms and labs for a school; desks and cabins for an office…). The area,
   walls and corridors included, is worked out for you. Details: [`docs/rooms.md`](docs/rooms.md).
@@ -169,7 +182,7 @@ npm run dev                   # open http://localhost:5173
 
 ```
 cd backend && python -m pytest            # API, security, migrations, live basics
-cd frontend && npm test                   # bill maths, waking-up retries
+cd frontend && npm test                   # bill maths, bill reading, Listen text, waking-up retries
 cd frontend && npm run build && python e2e/serve.py    # then, in a second terminal:
 cd frontend && npm run e2e                # browser walk-through + accessibility check
 ```

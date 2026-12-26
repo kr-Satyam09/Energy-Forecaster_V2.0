@@ -69,6 +69,9 @@ class HomeModel:
                             "Homes differ a lot, so add a recent bill for a forecast of your home.")
         if level > 40:
             warnings.append(f"That is about {level:,.0f} units a day, a lot for one home. Check the bill's units and dates.")
+        elif mode != "typical" and level < 0.5:
+            warnings.append(f"That is only {level:.2f} units a day. Even a fridge alone uses about 1 unit a day, "
+                            "so check the units and dates (unless the home was empty).")
         mid = level * ratio
         low, high = mid * band[0], mid * band[1]
         # a room heater: not in the training homes' labels, so added from its power and the cold.

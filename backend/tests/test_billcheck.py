@@ -54,6 +54,21 @@ def test_typical_home_bill_is_normal_and_saved(client):
     assert client.get(f"/api/forecasts/{out['forecast_id']}").json()["verdict"] == "normal"
 
 
+def test_units_that_cannot_be_right_are_flagged_not_cheered(client):
+    """1 unit in a month (say, "Unit 1" read off a page of class notes) is not a "low bill": the
+    result says to check the units. Normal bills carry no such warning."""
+    register(client)
+    tiny = client.post("/api/bill-check", json=body(units=1)).json()
+    assert tiny["check_units"] is True and "fridge" in tiny["warnings"][0]
+    huge = client.post("/api/bill-check", json=body(units=9000)).json()
+    assert huge["check_units"] is True and "a lot for one home" in huge["warnings"][0]
+    office = client.post("/api/bill-check", json=body(building="other", category="Office", floor_area_m2=2000, units=2)).json()
+    assert office["check_units"] is True and "per m²" in office["warnings"][0]
+    ok = client.post("/api/bill-check", json=body(units=150)).json()
+    assert ok["check_units"] is False and ok["warnings"] == []
+    assert B.plausibility(0.6, True) == [] and B.plausibility(0.4, True)
+
+
 def test_high_bill_and_rate(client):
     register(client)
     out = client.post("/api/bill-check", json=body(units=900, amount=7200, has_ac=True)).json()

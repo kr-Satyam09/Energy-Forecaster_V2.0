@@ -53,6 +53,14 @@ def test_home_with_a_bill_follows_the_bill(client):
     assert 6 < per_day < 15                                   # about 10 units a day, moved by weather and weekday
 
 
+def test_a_bill_too_small_for_any_home_is_flagged(client):
+    register(client)
+    end = today() - dt.timedelta(days=1)
+    bill = {"kwh": 1, "start_date": (end - dt.timedelta(days=29)).isoformat(), "end_date": end.isoformat()}
+    out = client.post("/api/forecast", json=home_body(bill=bill)).json()
+    assert any("fridge" in w for w in out["warnings"])
+
+
 def test_a_hotter_week_means_more_units_in_an_ac_home(client, monkeypatch):
     if not client.app.state.home.weather:
         pytest.skip("home model trained without weather")

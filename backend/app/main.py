@@ -58,9 +58,14 @@ def setup_logging(prod: bool) -> None:
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 MAX_BODY_BYTES = 64 * 1024
 # The website: only our own files, plus Google profile photos. No inline scripts, no other hosts.
-WEB_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; "
-           "img-src 'self' data: https://lh3.googleusercontent.com; object-src 'none'; base-uri 'self'; "
+# 'wasm-unsafe-eval' lets the bill reader compile its WebAssembly OCR engine (served from this site);
+# it does not allow JavaScript eval. Workers (the OCR and PDF readers) must come from this site too.
+WEB_CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; "
+           "connect-src 'self'; img-src 'self' data: https://lh3.googleusercontent.com; object-src 'none'; base-uri 'self'; "
            "form-action 'self'; frame-ancestors 'none'")
+# Files whose names change when their content does (Vite's hashed assets, the versioned OCR folder)
+# can be cached for a year; the browser then never downloads the 7 MB bill reader twice.
+FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"   # built frontend, added in the frontend step
 
 
@@ -164,6 +169,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(404, "Not found.")
             f = (STATIC_DIR / path).resolve()
             if path and f.is_file() and STATIC_DIR in f.parents and f.name != "index.html":   # blocks ../ path traversal
+                if path.startswith(("assets/", "ocr/")):
+                    kind = "application/octet-stream" if f.suffix == ".gz" else None    # OCR data: raw bytes, not gzip-encoded
+                    return FileResponse(f, headers=FOREVER, media_type=kind)
                 return FileResponse(f)
             return HTMLResponse(index_html)
 

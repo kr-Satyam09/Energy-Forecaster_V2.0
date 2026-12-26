@@ -1132,3 +1132,77 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @keyframes hw-run{0%{left:-20%;opacity:0}6%{opacity:1}36%{opacity:1}42%{left:100%;opacity:0}100%{left:100%;opacity:0}}
 :root[data-motion=calm] .hello-wire i{display:none}
 @media(prefers-reduced-motion:reduce){.hello-wire i{display:none}}
+
+/* ================= 12C: read a bill from a photo or PDF ================= */
+.reader{margin:.2rem 0 1rem;border-radius:16px}
+.reader.idle{border:1px solid color-mix(in srgb,var(--amber) 40%,var(--line2));background:color-mix(in srgb,var(--amber) 5%,transparent);transition:border-color .2s,background .2s}
+.reader.idle.drag{border-style:dashed}
+.reader.idle:hover,.reader.idle.drag{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 10%,transparent)}
+.reader.idle .err{margin:0 1rem .8rem}
+.reader-btn{display:flex;align-items:center;gap:.9rem;width:100%;padding:.9rem 1rem;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;border-radius:16px}
+.reader-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.reader-ic{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:12px;color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 30%,var(--line))}
+.reader-btn:hover .reader-ic{transform:rotate(-6deg) scale(1.05);transition:transform .25s var(--ease)}
+.reader-msg{display:grid;gap:.25rem;min-width:0;flex:1}
+.reader-msg small{font-size:.8125rem;line-height:1.4}
+/* reading: a page with a light passing down it */
+.reader.working,.reader.locked,.reader.used{display:flex;align-items:center;gap:.9rem;padding:.9rem 1rem;border:1px solid var(--line2);background:var(--panel2)}
+.reader-doc{position:relative;flex:none;display:grid;place-items:center;width:2.75rem;height:3.2rem;color:var(--mute);overflow:hidden}
+.reader-doc i{position:absolute;left:4px;right:4px;top:0;height:3px;border-radius:3px;background:var(--amber);box-shadow:0 0 10px 2px color-mix(in srgb,var(--ember) 55%,transparent);animation:scanline 1.6s ease-in-out infinite alternate}
+@keyframes scanline{from{top:4px}to{top:calc(100% - 7px)}}
+.reader-bar{display:block;height:6px;border-radius:6px;background:var(--sunken);overflow:hidden}
+.reader-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--cyan),var(--amber));transition:width .3s}
+.reader-bar i.busy{width:35%;animation:busy 1.3s ease-in-out infinite}
+@keyframes busy{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+:root[data-motion=calm] .reader-bar i.busy{width:100%;opacity:.5}
+.reader.locked{align-items:flex-start}
+.reader-pw{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.4rem}
+.reader-pw input{flex:1 1 12rem;min-width:0}
+.reader.used{border-color:color-mix(in srgb,var(--cyan) 40%,var(--line));background:color-mix(in srgb,var(--cyan) 7%,var(--panel))}
+.reader.used>svg{flex:none;color:var(--cyan)}
+.reader.used>span{flex:1}
+/* what we found, next to the picture */
+.reader.done{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:1.1rem;padding:1rem;border:1px solid color-mix(in srgb,var(--amber) 35%,var(--line));background:var(--panel2);animation:rise .4s var(--ease) both}
+.reader.done:not(:has(.reader-thumb)){grid-template-columns:minmax(0,1fr)}
+.reader-thumb{width:100%;max-height:14rem;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line2);background:#fff}
+.reader-found h3{font-size:1.0625rem;margin-bottom:.5rem}
+.reader-found dl{display:grid;gap:.45rem;margin:0 0 .8rem}
+.rf-row{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:.6rem;align-items:baseline}
+.rf-row dt{color:var(--mute);font-size:.9375rem}
+.rf-row dd{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .5rem}
+.rf-row dd small{flex-basis:100%;font-size:.8125rem}
+.rf-tag{font-size:.75rem;font-weight:700;padding:.1rem .5rem;border-radius:999px;white-space:nowrap}
+.rf-tag.ok{color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent)}
+.rf-tag.check{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.reader-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.reader-text{margin-top:.8rem}
+.reader-text summary{cursor:pointer;color:var(--mute);font-size:.875rem}
+.reader-text pre{margin-top:.4rem;max-height:12rem;overflow:auto;padding:.7rem;border-radius:10px;background:var(--sunken);font-size:.75rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+@media(max-width:620px){.reader.done{grid-template-columns:minmax(0,1fr)}.reader-thumb{max-height:9rem}.rf-row{grid-template-columns:minmax(0,1fr);gap:.1rem}}
+/* fields filled from the bill: a warm ring until edited */
+input.from-bill{border-color:var(--amber)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 22%,transparent);animation:filled-in .9s var(--ease) 1}
+@keyframes filled-in{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--amber) 60%,transparent)}100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 22%,transparent)}}
+
+/* ================= 12C: Listen ================= */
+.listen{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:.7rem}
+.listen .btn.sm{min-height:2.25rem}
+.listen .chip{min-height:2.25rem;font-size:.875rem}
+.listen-note{flex-basis:100%;margin:.2rem 0 0}
+.story-text .reading{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--amber) 45%,transparent);text-decoration-thickness:.4em;text-underline-offset:-.22em;text-decoration-skip-ink:none}
+.story.speaking .story-watt{animation:watt-talk .5s ease-in-out infinite alternate}
+@keyframes watt-talk{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-3px) rotate(2deg)}}
+@media print{.listen{display:none!important}}
+.reader-found>p{margin:0 0 .75rem}
+
+/* ---------- 12C fixes: speed and voice for Listen; "check these units" under bill fields ---------- */
+.listen-speed{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:2px;background:var(--panel)}
+.listen-speed button{min-height:2rem;padding:0 .75rem;border:0;border-radius:999px;background:none;color:var(--mute);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
+.listen-speed button:hover{color:var(--ink)}
+.listen-speed button.on{background:color-mix(in srgb,var(--amber) 18%,var(--panel));color:var(--ink)}
+.listen-speed button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.listen-voice{display:inline-flex;align-items:center;gap:.4rem;font-size:.8125rem;max-width:100%}
+.listen-voice select{min-height:2.25rem;max-width:15rem;padding:0 .6rem;font-size:.8125rem}
+.field-warn{display:flex;gap:.45rem;align-items:flex-start;margin:-.2rem 0 .9rem;padding:.55rem .75rem;border-radius:10px;font-size:.875rem;line-height:1.4;
+  color:var(--ink);background:color-mix(in srgb,var(--amber) 12%,transparent);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent)}
+.field-warn svg{flex:none;margin-top:.1rem;color:var(--amber)}
+.reader.notbill{grid-template-columns:minmax(0,1fr)}
