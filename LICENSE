@@ -1,0 +1,55 @@
+LUMORA LICENCE 1.0
+
+Lumora (Energy Forecaster V2.0)
+Copyright (c) 2026 SATYAM KUMAR. All rights reserved.
+
+"The Software" means everything in this repository made by the copyright
+holder: code, documentation, designs, model and data files, the name
+"Lumora", the logo and the Watt mascot.
+
+1. PROHIBITED. No one may use, copy, modify, publish, distribute, host,
+   sublicense or sell the Software, or any part of it, except as allowed
+   in section 2.
+
+2. ALLOWED, FREE OF CHARGE ONLY.
+   (a) Education: reading, studying, running and citing the Software for
+       learning, teaching and academic research.
+   (b) Production: running an unmodified copy as a live service that is
+       free for every user, with no fees, ads or selling of users' data.
+       Changing settings such as environment variables, keys or the domain
+       name is not a modification.
+
+3. CONDITIONS. A use under section 2 is allowed only while both are true:
+   (a) this licence is kept, complete and unchanged, with every copy; and
+   (b) the copyright holder is credited visibly where the Software is used
+       (for a live service, on every page), in these exact words:
+       "Lumora by [COPYRIGHT HOLDER],
+       https://github.com/kr-Satyam09/Energy-Forecaster_V2.0,
+       used under the Lumora Licence 1.0."
+
+4. NEVER ALLOWED WITHOUT WRITTEN PERMISSION: modifying the Software or
+   copying any part of it into other work; commercial use of any kind;
+   presenting it as your own work (including in assignments, projects,
+   competitions or portfolios); removing this licence or the credit; and
+   using it to train AI models.
+
+5. GITHUB AND THE LAW. GitHub's Terms of Service let users view and fork
+   public repositories on GitHub. A fork gives no other right, and this
+   licence still applies to it. Nothing here removes rights the law already
+   gives, such as fair dealing.
+
+6. THIRD-PARTY MATERIAL. Libraries, datasets, weather data and other
+   material made by others keep their own licences and credits.
+
+7. ENDING. Breaking any term ends your permission at once. You must then
+   stop using the Software, delete your copies and take down any service
+   running it.
+
+8. NO WARRANTY. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+   KIND. THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM, DAMAGE OR LOSS
+   ARISING FROM ITS USE. Forecasts, bill checks and savings figures are
+   estimates, not professional or financial advice.
+
+9. LAW. This licence is governed by the laws of India.
+
+Ask for permission: https://github.com/kr-Satyam09
