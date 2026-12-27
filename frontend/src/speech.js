@@ -1,7 +1,7 @@
 /*
  "Listen": read a result's summary out loud with the device's own voices (the Web Speech API).
- Nothing is sent to our server. By default we pick the clearest voice the device offers for the
- language (Indian English or Hindi first, "natural" voices next). Some of those are online voices
+ Nothing is sent to our server. For English we show Chrome's three Google voices (US, UK female,
+ UK male) when the browser has them, else all its English voices; for Hindi, Hindi voices. Some are online voices
  from the device's maker (Google, Microsoft, Apple), which receive the summary's text; the voice
  list marks them, and the person can pick any other voice.
 
@@ -72,7 +72,6 @@ export function voicesFor(voices, lang = 'en') {
   const score = v => (want === 'hi' && norm(v) === 'hi-in' ? 4 : 0) + (NATURAL.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 1 : 0) + (v.default ? 0.5 : 0)
   return all.sort((a, b) => score(b) - score(a))
 }
-
 /* The chosen voice (by its id) if the device still has it, else the best one; null if the language has none. */
 export function pickVoice(voices, lang = 'en', chosen = null) {
   const list = voicesFor(voices, lang)

@@ -19,9 +19,12 @@ const ForecastView = lazy(() => import('./pages/ForecastView.jsx'))
 const Profile = lazy(() => import('./pages/Profile.jsx'))
 const Settings = lazy(() => import('./pages/Settings.jsx'))
 const Privacy = lazy(() => import('./pages/Privacy.jsx'))
+const ModelStory = lazy(() => import('./pages/ModelStory.jsx'))
 const Admin = lazy(() => import('./pages/Admin.jsx'))
 const Appliances = lazy(() => import('./pages/Appliances.jsx'))
 const BillCheck = lazy(() => import('./pages/BillCheck.jsx'))
+const Split = lazy(() => import('./pages/Split.jsx'))
+const Compare = lazy(() => import('./pages/Compare.jsx'))
 
 // Plain words for every menu item. "tab": shown in the phone's bottom bar (the rest go under More).
 const NAV = [
@@ -30,6 +33,7 @@ const NAV = [
   { to: '/app/bill', icon: 'bill', label: 'Check my bill', tab: 'My bill' },
   { to: '/app/plan', icon: 'plan', label: 'Plan a building' },
   { to: '/app/appliances', icon: 'plug', label: 'Appliances' },
+  { to: '/app/split', icon: 'users', label: 'Split a bill' },
   { to: '/app/history', icon: 'clock', label: 'History', tab: 'History' },
 ]
 
@@ -156,14 +160,17 @@ export default function App() {
       <Route path="/login" element={<Auth mode="login" />} />
       <Route path="/register" element={<Auth mode="register" />} />
       <Route path="/privacy" element={<Suspense fallback={<Splash />}><Privacy /></Suspense>} />
+      <Route path="/how-it-was-built" element={<Suspense fallback={<Splash />}><ModelStory /></Suspense>} />
       <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
         <Route path="forecast" element={<Fresh page={NewForecast} />} />
         <Route path="plan" element={<Fresh page={Plan} />} />
         <Route path="appliances" element={<Fresh page={Appliances} />} />
         <Route path="bill" element={<Fresh page={BillCheck} />} />
+        <Route path="split" element={<Fresh page={Split} />} />
         <Route path="history" element={<History />} />
         <Route path="history/:id" element={<ForecastView />} />
+        <Route path="compare" element={<Compare />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
         <Route path="admin" element={<Admin />} />

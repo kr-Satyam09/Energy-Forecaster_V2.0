@@ -112,6 +112,7 @@ export function ForecastStory({ r, cmp }) {
   const hottest = r.days.reduce((a, d) => ((d.temp_max ?? -99) > (a.temp_max ?? -99) ? d : a), r.days[0])
   const hot = hottest.temp_max != null && hottest.temp_max >= HOT_C
   const cost = ready ? periodBill(r.total_kwh, n, tf).total : null
+  const st = r.students && Math.abs(r.students.factor - 1) >= 0.01 ? r.students : null   // students present changed it
   let mood = hot ? 'hot' : 'happy', tone = ''
   let title = hi ? `अगले ${n} दिनों में लगभग ${fmt(r.total_kwh)} यूनिट` : `About ${fmt(r.total_kwh)} units over the next ${n} ${n === 1 ? 'day' : 'days'}`
   if (cmp?.wape_pct != null) {
@@ -124,12 +125,14 @@ export function ForecastStory({ r, cmp }) {
     `यानी रोज़ लगभग ${fmt(r.total_kwh / n)} यूनिट (kWh)। कुल मिलाकर ज़्यादातर ${fmt(r.total_low)} से ${fmt(r.total_high)} के बीच।${cost != null ? ` आपके रेट से लगभग ${rupees(cost)}।` : ''}`,
     `सबसे ज़्यादा खपत ${DAY(peak.date, true)} को होगी, लगभग ${fmt(peak.kwh)} यूनिट।`,
     hot && `गर्म दिन आ रहे हैं: ${DAY(hottest.date, true)} को ${Math.round(hottest.temp_max)} °C तक। पंखे और AC से खपत बढ़ेगी।`,
+    st && `इसमें ${st.pct}% छात्रों की मौजूदगी का असर जोड़ा गया है: ${st.ref_pct}% की तुलना में लगभग ${Math.abs(Math.round((st.factor - 1) * 100))}% ${st.factor < 1 ? 'कम' : 'ज़्यादा'}।`,
     r.mode === 'typical' && 'यह आपके जैसी इमारतों की सामान्य खपत है। अगली बार पिछले महीने का बिल डालें, अनुमान लगभग चार गुना सटीक होगा।',
     cost == null && 'रुपये में देखने के लिए नीचे अपना बिजली रेट डालें।',
   ] : [
     `That’s about ${fmt(r.total_kwh / n)} units (kWh) a day, most likely between ${fmt(r.total_low)} and ${fmt(r.total_high)} in total.${cost != null ? ` At your rates, about ${rupees(cost)}.` : ''}`,
     `The busiest day should be ${DAY(peak.date)}, at about ${fmt(peak.kwh)} units.`,
     hot && `Hot days ahead: up to ${Math.round(hottest.temp_max)} °C on ${DAY(hottest.date)}. Fans and air conditioning will push use up.`,
+    st && `Adjusted for ${st.pct}% of the usual students: about ${Math.abs(Math.round((st.factor - 1) * 100))}% ${st.factor < 1 ? 'less' : 'more'} than with ${st.ref_pct}% present.`,
     r.mode === 'typical' && 'This is the typical use for buildings like yours. Add last month’s bill next time and the forecast gets about four times closer.',
     cost == null && 'Add your electricity rate below to see this in rupees.',
   ]

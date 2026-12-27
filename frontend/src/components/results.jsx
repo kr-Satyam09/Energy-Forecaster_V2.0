@@ -10,6 +10,7 @@ import { CAT_HI, useT } from '../i18n.js'
 import FlowMap from './FlowMap.jsx'
 import { CountUp, DailyChart, Icon, MonthCombo, Notices, Sparkle } from './ui.jsx'
 import { BRAND } from '../brand.js'
+import { co2kg, downloadCsv } from '../csv.js'
 
 /* ---------- building type picker ---------- */
 export function CategoryPicker({ categories, value, onChange }) {
@@ -98,9 +99,10 @@ function Val({ kwh, m, digits = 0 }) {
 }
 const plain = (kwh, m) => (m.rs ? rupees(kwh * m.rate) : `${fmt(kwh)} kWh`)
 
-export function ResultTools({ m, title }) {
+export function ResultTools({ m, title, csv }) {
   const t = useT()
   const print = () => { const old = document.title; document.title = title; window.print(); document.title = old }
+  const save = () => downloadCsv(`${title}.csv`, csv.head, csv.rows)
   return (
     <div className="res-tools">
       {m && <div className="show-switch" role="group" aria-label={t('Show in')}>
@@ -112,6 +114,7 @@ export function ResultTools({ m, title }) {
         {m.mode === 'rs' && m.rate == null && <span className="mute small">{t('Add your rate in “Estimate my bill” to see rupees.')}</span>}
       </div>}
       <button type="button" className="btn ghost sm" onClick={print}><Icon name="print" /> {t('Print or save as PDF')}</button>
+      {csv && <button type="button" className="btn ghost sm" onClick={save}><Icon name="file" /> {t('Download CSV')}</button>}
     </div>
   )
 }
@@ -133,6 +136,23 @@ function PrintFoot() {
 /* ---------- forecast vs actual ---------- */
 const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 const shortDay = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+
+/* The grid's CO₂ for these units (India's average; see csv.js for the source). */
+export function Carbon({ kwh, what }) {
+  const t = useT()
+  const kg = co2kg(kwh)
+  const amount = kg >= 1000 ? `${fmt(kg / 1000, kg >= 10000 ? 0 : 1)} ${t('tonnes')}` : `${fmt(kg)} kg`
+  return (
+    <p className="carbon"><Icon name="info" size={16} />
+      <span>{t('About')} <b>{amount}</b> {t('of CO₂ from the grid')} {t(what)}. <span className="mute">{t('India’s grid average: 0.675 kg per unit (Central Electricity Authority, 2025-26).')}</span></span></p>
+  )
+}
+
+/* Days the meter read far above the forecast's likely range: worth a look ("did something stay on?"). */
+export function unusualDays(days, actuals) {
+  return days.filter(d => actuals[d.date] != null && actuals[d.date] > d.high && actuals[d.date] > d.kwh * 1.25)
+    .sort((a, b) => actuals[b.date] / b.kwh - actuals[a.date] / a.kwh).slice(0, 3)
+}
 
 function ActualsCard({ r, cmp, onSaved }) {
   const today = localToday()
@@ -164,6 +184,9 @@ function ActualsCard({ r, cmp, onSaved }) {
         <div className="kpi"><span>Inside the likely range</span><b>{cmp.inside_range} <small>of {cmp.n_days} days</small></b></div>
         <p className={'act-say ' + (good ? 'good' : '')}>{good ? 'Close. That’s in line with the model’s tested accuracy.' : 'Further off than usual. A bill or daily readings when you forecast makes the next one closer.'}</p>
       </div>}
+      {cmp && unusualDays(r.days, r.actuals || {}).map(d => (
+        <p key={d.date} className="notice unusual" role="status"><Icon name="alert" size={18} />
+          <span><b>Unusual day: {shortDay(d.date)}.</b> The meter read {units(r.actuals[d.date])} units, above the likely {units(d.low)} to {units(d.high)}. Did something stay on, such as an AC, a heater, a pump or a geyser?</span></p>))}
       {open && <form onSubmit={save} className="act-form">
         <p className="mute small">Enter the units (kWh) your meter recorded for each day that has passed. Leave a day blank if you don’t know it. Tip: read the meter at the same time every day; today’s reading minus yesterday’s is yesterday’s units. Smart-meter apps show daily units directly.</p>
         <div className="act-rows">
@@ -232,7 +255,8 @@ export function ForecastResult({ r }) {
           <span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span>
         </div>
       </div>
-      <ResultTools m={m} title={`${BRAND} - ${r.category} forecast`} />
+      <ResultTools m={m} title={`${BRAND} - ${r.category} forecast`} csv={{ head: ['date', 'kwh', 'low', 'high', 'temp_min_c', 'temp_max_c', 'meter_kwh'],
+        rows: r.days.map(d => [d.date, d.kwh, d.low, d.high, d.temp_min, d.temp_max, actuals[d.date] ?? '']) }} />
       <ForecastStory r={r} cmp={cmp} />
       <div className="kpis">
         <div className="kpi main"><span>Total</span><b><Val kwh={r.total_kwh} m={m} /></b><em className="mute">Likely {plain(r.total_low, m)} to {plain(r.total_high, m)}</em></div>
@@ -254,6 +278,7 @@ export function ForecastResult({ r }) {
       <HourlyCurve profile={r.hourly} home={r.category === 'Home'} dayKwh={sd.kwh} weekend={sdate.getDay() === 0 || sdate.getDay() === 6}
         title={`Hour by hour on ${sdate.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}`} />
       <BillPanel kind="period" units={r.total_kwh} days={r.days.length} low={r.total_low} high={r.total_high} />
+      <Carbon kwh={r.total_kwh} what={r.days.length === 1 ? 'on this day' : `over these ${r.days.length} days`} />
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
       <PrintFoot />
       <p className="mute small">{r.weather_attribution}. Model {r.model_version}.</p>
@@ -281,7 +306,8 @@ export function PlanResult({ r, area, place }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{r.category}{area ? `, ${fmt(area)} m²` : ''}{r.location ? `, ${r.location}` : ''}</p><h2>Estimated yearly electricity</h2></div>
         <div className="badges"><span className="badge amber">Planning estimate</span><span className="badge">{r.confidence === 'low' ? 'Lower confidence' : 'Normal confidence'}</span></div>
       </div>
-      <ResultTools m={m} title={`${BRAND} - ${r.category} yearly plan`} />
+      <ResultTools m={m} title={`${BRAND} - ${r.category} yearly plan`} csv={{ head: ['month', 'kwh', 'low', 'high', 'temp_mean_c'],
+        rows: r.months.map(x => [MONTH[x.month - 1], x.kwh, x.low, x.high, x.temp_mean ?? '']) }} />
       <PlanStory r={r} area={area} place={place} />
       <div className="kpis">
         <div className="kpi main"><span>Most likely per year</span><b>{m.rs ? <Val kwh={r.total_kwh} m={m} /> : <><CountUp value={r.total_kwh / 1000} digits={0} /> <small>MWh</small></>}</b><em className="mute">{m.rs ? `${fmt(r.total_kwh)} kWh` : `${fmt(r.total_kwh)} kWh`}</em></div>
@@ -297,6 +323,7 @@ export function PlanResult({ r, area, place }) {
       <div className="card"><h3>Month by month</h3><MonthCombo months={r.months} bills={bills} /><p className="mute small">Bars: most likely units. Thin marks: likely range. {bills ? 'Line: the bill at your rates.' : 'Line: average temperature. Add your rates below to see the bill instead.'} Based on last year’s weather, from {r.weather_period?.[0]} to {r.weather_period?.[1]}, fetched automatically.</p></div>
       <HourlyCurve profile={r.hourly} dayKwh={r.total_kwh / 365} title="Hour by hour on an average weekday" />
       <BillPanel kind="year" monthly={r.months.map(m => m.kwh)} />
+      <Carbon kwh={r.total_kwh} what="in a year" />
       <Notices items={r.warnings} />
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
       <PrintFoot />
@@ -366,7 +393,8 @@ export function ApplianceResult({ r }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{r.category}{r.title ? `, ${r.title}` : ''}</p><h2>Appliance estimate</h2></div>
         <div className="badges"><span className="badge amber">From your appliance list</span></div>
       </div>
-      <ResultTools m={m} title={`${BRAND} - appliance estimate`} />
+      <ResultTools m={m} title={`${BRAND} - appliance estimate`} csv={{ head: ['appliance', 'quantity', 'detail', 'kwh_per_year', 'share_pct'],
+        rows: r.breakdown.map(b => [b.name, b.qty, b.detail || '', b.kwh_year, Math.round(b.share * 1000) / 10]) }} />
       <ApplianceStory r={r} />
       <div className="kpis">
         <div className="kpi main"><span>{m.rs ? 'Cost per year' : 'Units per year'}</span><b><Val kwh={r.total_kwh} m={m} /></b><em className="mute">about {plain(r.total_kwh / 12, m)} a month</em></div>
@@ -390,6 +418,7 @@ export function ApplianceResult({ r }) {
         <div className={'notice' + (cc.position === 'within' ? ' info' : '')}><Icon name={cc.position === 'within' ? 'check' : 'alert'} size={18} /><span>{cc.message}</span></div>
       </div>}
       <BillPanel kind="year" monthly={r.months.map(m => m.kwh)} />
+      <Carbon kwh={r.total_kwh} what="in a year" />
       <Notices items={r.warnings} />
       {r.forecast_id && <Feedback forecastId={r.forecast_id} />}
       <PrintFoot />
@@ -408,8 +437,13 @@ export function BillResult({ r }) {
         <div className="spark-anchor"><Sparkle /><p className="mute">{cw.kind === 'home' ? cw.label : `${r.category}, ${fmt(cw.floor_area_m2)} m²`}</p><h2>Bill check</h2></div>
         <div className="badges"><span className="badge amber">{new Date(r.start_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} to {new Date(r.end_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
       </div>
-      <ResultTools title={`${BRAND} - bill check`} />
+      <ResultTools title={`${BRAND} - bill check`} csv={{ head: ['item', 'value'], rows: [['from', r.start_date], ['to', r.end_date], ['days', r.days], ['units_kwh', r.units],
+        ['units_per_day', r.per_day], ['units_per_month', r.per_month], ['higher_than_pct_of_similar', r.position], ['verdict', r.verdict],
+        ['typical_month_low_kwh', r.typical_per_month.p25], ['typical_month_high_kwh', r.typical_per_month.p75], ['amount_rs', r.amount ?? ''], ['rate_rs_per_unit', r.rate ?? '']] }} />
       <BillStory r={r} />
+      <Notices items={r.warnings} />
+      <Carbon kwh={r.units} what="for this bill" />
+      <p><Link className="btn ghost sm" to={`/app/split?units=${r.units}&days=${r.days}${r.amount ? `&amount=${r.amount}` : ''}`}><Icon name="users" size={16} /> Split this bill between flatmates</Link></p>
       <div className="card gauge-card">
         <h3>Compared with {cw.kind === 'home' ? `${fmt(cw.homes)} similar homes` : 'similar buildings'}</h3>
         <div className="gauge" role="img" aria-label={`Your bill is higher than about ${r.position}% of similar ${cw.kind === 'home' ? 'homes' : 'buildings'}.`}>

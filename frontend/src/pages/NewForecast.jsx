@@ -28,6 +28,25 @@ const HAS = [
   ['People', [['people', 'People living here', 50]]],
 ]
 export const HOME_START = { fan: 3, light: 8, ac: 0, cooler: 1, heater: 0, geyser: 1, immersion: 0, pump: 0, fridge: 1, tv: 1, washer: 1, iron: 1, inverter: 0, laptop: 1, people: 4 }
+/* Colleges, schools and hostels: how full will it be? (as a share of a normal term day).
+   The presets come from the IIIT-Delhi campus data: a semester break there meant this share of the
+   usual people on site (see docs/campus.md). */
+function StudentsField({ id, label, hint, value, onChange, presets }) {
+  const t = useT()
+  const chips = [['Normal term', 100], ['Semester break', presets?.low_activity ?? 50], ['Mostly empty', 15]]
+  return (
+    <fieldset className="students">
+      <legend>{t(label)}</legend>
+      <div className="chips" role="group" aria-label={t(label)}>
+        {chips.map(([name, pct]) => <button key={name} type="button" className="chip" aria-pressed={Number(value) === pct} onClick={() => onChange(pct)}>{t(name)} <small>{pct}%</small></button>)}
+      </div>
+      <label className="field"><span>{t('Share of the usual students present')}: <b>{value}%</b></span>
+        <input id={id} type="range" min="0" max="120" step="1" value={value} onChange={e => onChange(Number(e.target.value))} />
+        <small>{t(hint)}</small></label>
+    </fieldset>
+  )
+}
+
 function HomeHas({ value, onChange }) {
   const t = useT()
   return (
@@ -76,7 +95,7 @@ export default function NewForecast() {
   const t = useT()
   const { meta } = useAuth()
   const [step, setStep] = useState(0)
-  const [f, setF] = useState({ home: HOME_START, custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
+  const [f, setF] = useState({ students: 100, billStudents: 100, home: HOME_START, custom: false, category: '', area: '', year: '', place: null, start: TODAY, days: 7, extra: 'none', kwh: '', readText: '', rEnd: addDays(TODAY, -1), bs: addDays(TODAY, -31), be: addDays(TODAY, -1) })
   const [filled, setFilled] = useState({})          // bill fields filled from a photo or PDF, marked until edited
   const set = (k, v) => { setF(s => ({ ...s, [k]: v })); if (filled[k]) setFilled(x => ({ ...x, [k]: false })) }
   const run = useRun()
@@ -97,12 +116,15 @@ export default function NewForecast() {
     const e = check(3); setStepErr(e); if (e) return
     const body = { category: f.category, floor_area_m2: Number(f.area), year_built: f.year ? Number(f.year) : null, location: f.place, start_date: f.start, days: Number(f.days),
       ...(f.category === 'Home' ? { home: f.home } : {}),
+      ...(campus ? { students: { pct: Number(f.students), bill_pct: Number(f.billStudents) } } : {}),
       bill: f.extra === 'bill' ? { kwh: Number(f.kwh), start_date: f.bs, end_date: f.be } : null,
       readings: f.extra === 'readings' ? { end_date: f.rEnd, kwh: readings } : null }
     run.start(() => api('/api/forecast', { method: 'POST', body }))
   }
 
   const readings = f.readText.split(/[\s,;]+/).filter(Boolean).map(Number)
+  const campus = !!meta?.campus?.categories?.[f.category]               // a college, school or hostel
+  const presets = meta?.campus?.presets?.[f.category]
   const calibrated = f.extra !== 'none'
   const inputs = [
     { id: 'type', label: 'Building type', value: f.category || '—', feeds: 'both' },
@@ -157,6 +179,8 @@ export default function NewForecast() {
             <button type="button" className="chip" aria-pressed={!f.custom && f.start === TODAY && Number(f.days) === 14} onClick={() => setF(s => ({ ...s, custom: false, start: TODAY, days: 14 }))}>{t('The next 14 days')}</button>
             <button type="button" className="chip" aria-pressed={!!f.custom} onClick={() => set('custom', true)}>{t('Other dates')}</button>
           </div>
+          {campus && <StudentsField id="students" label="How full will it be on these days?" value={f.students} presets={presets}
+            hint="Fewer students means less light, fans, AC and computers. At IIIT-Delhi, half the students meant about 28% less electricity." onChange={v => set('students', v)} />}
           {f.custom && <div className="row2 rise">
             <label className="field"><span>First day</span><input id="start" type="date" value={f.start} min={addDays(TODAY, -90)} max={addDays(TODAY, 14)} onChange={e => set('start', e.target.value)} />
               <small>A past date works too: you can then compare the forecast with your meter.</small></label>
@@ -194,6 +218,8 @@ export default function NewForecast() {
             <label className="field"><span>to</span><input id="be" className={filled.be ? 'from-bill' : undefined} type="date" value={f.be} min={addDays(TODAY, -92)} max={addDays(TODAY, -1)} onChange={e => set('be', e.target.value)} />
               <small>7 to 62 days, ending in the last 3 months.</small></label>
           </div>}
+          {campus && f.extra !== 'none' && <StudentsField id="bill-students" label={f.extra === 'bill' ? 'How full was it during the bill period?' : 'How full was it on those days?'}
+            value={f.billStudents} presets={presets} hint="So a bill from a full term isn’t used as-is for the holidays, or the other way round." onChange={v => set('billStudents', v)} />}
           {f.extra === 'bill' && <UnitsWarning units={f.kwh} days={f.bs && f.be ? Math.round((new Date(f.be) - new Date(f.bs)) / 864e5) + 1 : 0} home={f.category === 'Home'} area={f.area} />}
         </>}
         {step === 3 && <div className="review"><Icon name="check" size={18} /><span><b>{t('Ready:')}</b> {t.lang === 'hi'

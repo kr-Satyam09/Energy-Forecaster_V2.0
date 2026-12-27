@@ -82,6 +82,7 @@ export function Footer() {
       </div>
       <div>
         <h3>{t('More')}</h3>
+        <p><Link to="/how-it-was-built">{t('How the model was built')}</Link></p>
         <p><Link to="/privacy">{t('Privacy')}</Link></p>
         <p><a href="https://github.com/kr-Satyam09/Energy-Forecaster_V2.0">{t('Source code on GitHub')}</a></p>
       </div>
@@ -198,6 +199,7 @@ function Accuracy() {
         <h2 id="acc-h">{t('How close is it?')}</h2>
         <p className="mute">{t('Daily error: how far off a typical day is, on buildings the model never saw while learning. Lower is better. A week’s total is usually much closer than a single day.')}</p>
         <p className="mute">{t('Without your own numbers, the model only knows what buildings like yours usually use, and similar buildings differ a lot. That is why every forecast shows a range, and why your bill matters most.')}</p>
+        <p><Link to="/how-it-was-built" className="btn ghost">{t('How the model was built')}</Link></p>
       </div>
       <div className="acc-sets">
         {ACC.map(g => (

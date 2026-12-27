@@ -33,6 +33,22 @@ The list's units for the same days (each month's units spread evenly over its da
 the bill. If the bill is more than 15% above the list, the likely reasons come first: an estimated
 ("average") bill, AC hours, a geyser left on, an old fridge, appliances missing from the list.
 
+## Rates from your electricity company
+
+The ₹ settings can be filled from a home tariff in one choice (`frontend/src/tariffs.js`, tested in
+`frontend/tests/tariffs.test.js`). Energy charges are telescopic slabs: the first units at the first
+rate, the next at the next, and so on.
+
+| Company | Energy charge (₹ per unit) | Fixed charge per month | Order |
+|---|---|---|---|
+| UPCL (Uttarakhand) | 0–100: 3.65, 101–200: 5.25, 201–400: 7.15, above 400: 7.80 | ₹75/kW up to 1 kW, ₹85/kW for 1–4 kW, ₹100/kW above 4 kW | UERC, 30 Mar 2026 |
+| UP urban | 0–150: 5.50, 151–300: 6.00, above 300: 6.50 | ₹110/kW | UPERC, 2 Jul 2026, in force from 14 Jul 2026 |
+| Delhi (DERC) | 0–200: 3.00, 201–400: 4.50, 401–800: 6.50, 801–1200: 7.00, above 1200: 8.00 | ₹20/kW up to 2 kW, ₹50/kW for 2–5 kW | DERC, 30 Sep 2021, still in force |
+| MSEDCL (Maharashtra) | 0–100: 5.56, 101–300: 12.40, 301–500: 16.64, above 500: 19.13 (energy + wheeling) | ₹130 single phase | MERC Case 75 of 2025, 25 Mar 2026 |
+
+Not included: electricity duty, fuel and power purchase surcharges, and state subsidies. These change often and depend on the connection, so the tax box stays
+yours to fill in from the bill.
+
 ## Limits
 
 - 116 homes in two states, 2018–2020. Homes in hotter or colder places, or with more people, can

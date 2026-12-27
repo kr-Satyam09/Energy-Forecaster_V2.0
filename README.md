@@ -17,8 +17,10 @@ frontend/       React website (Vite): landing, sign-in, app with forecast, plan,
 ml/
   nonresidential/   BDG2 pipeline: build_daily.py -> prepare.py -> train.py
   india/            test on Indian buildings (I-BLEND, IIIT-Delhi): fetch weather -> build daily -> evaluate
+  homes/            home model (eMARC + IIT Bombay)
+  campus/           students present, EDA, PCA, feature selection (I-BLEND): build hourly -> analyse
 models/         the deployed model file and hourly profiles (other model files stay local)
-docs/           model card, security checklist, appliance data sources
+docs/           model card, campus study, security checklist, appliance data sources
 reports/        evaluation metrics produced by training
 data/           local only, never committed (raw + processed datasets)
 ```
@@ -42,9 +44,9 @@ data/           local only, never committed (raw + processed datasets)
   press "Use these". Password-locked e-bills can be opened with their password, which also stays on
   the device. How it works and its limits: [`docs/bill_reading.md`](docs/bill_reading.md).
 - **Listen:** every result's summary has a Listen button. Watt reads it aloud in English or Hindi with
-  a voice on the device, highlighting the paragraph being read, with Pause, Stop, three speeds and a
-  choice of voice (the clearest Indian English or Hindi voice is picked first; online voices are
-  marked). Words are said the Indian way ("geyser" as gee-zer, "AC" as A C).
+  a voice on the device, highlighting the paragraph being read, with Pause, Stop, normal or faster speed and a
+  choice of voice (in Chrome: Google's US English, UK English Female and UK English Male; on other
+  browsers and phones, the device's own English voices; online voices are marked). Words are said the Indian way ("geyser" as gee-zer, "AC" as A C).
 - **Checks that the numbers make sense:** a page that isn't a bill is recognised as such, and units
   that can't be right for the building (say, 1 unit in a month for a home) get a warning as you type
   and a "please check these units" result instead of a confident wrong answer.
@@ -86,6 +88,26 @@ data/           local only, never committed (raw + processed datasets)
   The appliance planner can also write the appliance list from your rooms.
 - **Wide screens used well:** forms have a side panel with your answers so far and a tip; settings
   and profile use two columns; sign out is always visible at the bottom of the menu.
+- **How full the campus is:** for colleges and hostels, the forecast asks how many students will be
+  around (Normal term, Semester break, Mostly empty, or a slider). Learned from the IIIT-Delhi campus:
+  half the students meant about 28% less electricity in the academic buildings. Details: [`docs/campus.md`](docs/campus.md).
+- **How the model was built:** a public page (`/how-it-was-built`, linked from the home page) that shows
+  the data, cleaning, normalisation, charts from the EDA, PCA, forward and backward feature selection,
+  honest test results (including where a simple baseline wins) and the limits. Every chart has a
+  "Show the numbers" table.
+- **Split a bill:** share a bill between flatmates or hostel roommates equally, by days stayed, or by use
+  (each person's own AC and heater hours). Whole rupees that add up to the bill, and "Copy for
+  WhatsApp". Runs on the device; names are never sent to the server.
+- **Rates from your electricity company:** fill in the slab rates and fixed charge for UPCL
+  (Uttarakhand), UP urban, Delhi (DERC) or MSEDCL (Maharashtra) home tariffs with one choice. Each shows
+  its tariff order. Duty, fuel surcharge and subsidies are not included; check them on your bill.
+- **Carbon footprint:** every result shows the CO₂ from the grid, at India's average of 0.675 kg per unit
+  (Central Electricity Authority, CO₂ Baseline Database v22.0, 2025-26).
+- **Unusual day alert:** in "Forecast vs actual", a day where the meter read far above the likely range
+  is flagged, with a hint (an AC, heater, pump or geyser left on?).
+- **Compare two results:** in History, pick any two results and see them side by side (units a day, a
+  month, ₹ and CO₂) with a chart.
+- **Download CSV:** any result can be saved as a CSV file for Excel or Google Sheets.
 - **Motion with a purpose:** a short welcome after signing in, steps that slide the way you are going,
   choices that answer with a small pop, results that arrive in order. Calm mode in Settings, or
   "reduce motion" on the device, turns all of it off.
@@ -125,11 +147,29 @@ python ml/india/fetch_delhi_weather.py     # Delhi weather, 2013-2017 (needs int
 python ml/india/build_iblend_daily.py      # minute readings -> daily kWh per building
 python ml/india/evaluate_iblend.py         # writes reports/india_iblend_metrics.json
 python ml/india/build_household_norms.py   # eMARC -> models/household_norms.json (bill check)
+python ml/campus/build_campus_hourly.py    # I-BLEND hourly + students present + calendar (local only)
+python ml/campus/analyse_campus.py         # models/campus_report.json and campus_factors.json
 ```
 
 Data: Rashid, Singh & Singh (2019), *I-BLEND, a campus scale commercial and residential buildings
 electrical energy dataset*, figshare, https://doi.org/10.6084/m9.figshare.c.3893581.v1
 (paper: https://doi.org/10.1038/sdata.2019.15).
+
+### On a campus, with students present
+
+`ml/campus/` uses I-BLEND's hourly meters, WiFi counts (students present) and academic calendar for
+6 IIIT-Delhi buildings: trained on Feb 2014 to Jun 2016, tested on Jul 2016 to Nov 2017.
+Full method and every table: [`docs/campus.md`](docs/campus.md), or the app's "How the model was built" page.
+
+| Day by day, with a bill (2,394 building-days) | Daily error (WAPE) |
+|---|---|
+| Last 4 weeks' average day | 14.5% |
+| × how full the building is (the app's method) | **10.2%** |
+
+Honest notes: this test used the real WiFi count, so a guessed share in the app will be less exact.
+Hour by hour, "same hour last week" (15.9%) beats every model that doesn't know the building's recent use;
+with recent use, gradient boosting reaches 15.2 to 15.5%. The 80% ranges hold 74% of real hours after
+calibration.
 
 ### On Indian homes
 
@@ -182,7 +222,7 @@ npm run dev                   # open http://localhost:5173
 
 ```
 cd backend && python -m pytest            # API, security, migrations, live basics
-cd frontend && npm test                   # bill maths, bill reading, Listen text, waking-up retries
+cd frontend && npm test                   # bill maths, slab presets, bill split, bill reading, Listen text, retries
 cd frontend && npm run build && python e2e/serve.py    # then, in a second terminal:
 cd frontend && npm run e2e                # browser walk-through + accessibility check
 ```

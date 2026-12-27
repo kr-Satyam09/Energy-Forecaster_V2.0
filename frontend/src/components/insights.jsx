@@ -2,13 +2,42 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmt } from '../api.js'
 import { DEFAULT_TARIFF, loadTariff, periodBill, rupees, saveTariff, tariffReady, yearBills } from '../tariff.js'
 import { CountUp, Icon } from './ui.jsx'
+import { TARIFF_PRESETS, presetTariff } from '../tariffs.js'
+import { useT } from '../i18n.js'
 
 /* ---------- tariff entry (remembered on this device) ---------- */
+/* Fill the rates from a known electricity company's published home tariff (see tariffs.js). */
+function PresetPicker({ t, set }) {
+  const tr = useT()
+  const [id, setId] = useState(t.preset || '')
+  const [kw, setKw] = useState(2)
+  const p = TARIFF_PRESETS.find(x => x.id === id)
+  return (
+    <div className="preset">
+      <div className="row2">
+        <label className="field"><span>{tr('Your electricity company')} <span className="mute">{tr('(optional)')}</span></span>
+          <select id="tariff-preset" value={id} onChange={e => setId(e.target.value)}>
+            <option value="">{tr('Choose, or type your own rates below')}</option>
+            {TARIFF_PRESETS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select></label>
+        {p && p.id !== 'msedcl' && <label className="field"><span>{tr('Sanctioned load (kW)')}</span>
+          <input id="tariff-kw" type="number" min="0.5" max="50" step="0.5" value={kw} onChange={e => setKw(e.target.value)} />
+          <small>{tr('It’s on your bill. Most homes have 1 to 5 kW.')}</small></label>}
+      </div>
+      {p && <>
+        <button type="button" className="btn ghost sm" onClick={() => set(presetTariff(id, kw, t))}>{tr('Fill in these rates')}</button>
+        <p className="mute small">{tr('Fixed charge')}: {p.fixedText}. {p.extra} <br />{tr('Source')}: {p.source}. {tr('Rates change: compare with your latest bill.')}</p>
+      </>}
+    </div>
+  )
+}
+
 function TariffForm({ t, set }) {
-  const up = (k, v) => set({ ...t, [k]: v })
+  const up = (k, v) => set({ ...t, [k]: v, preset: undefined })
   const upSlab = (i, k, v) => set({ ...t, slabs: t.slabs.map((s, j) => (j === i ? { ...s, [k]: v } : s)) })
   return (
     <div className="tariff">
+      <PresetPicker t={t} set={set} />
       <div className="switch" role="group" aria-label="How your bill charges units">
         <button type="button" aria-pressed={t.mode === 'flat'} onClick={() => up('mode', 'flat')}>One rate per unit</button>
         <button type="button" aria-pressed={t.mode === 'slabs'} onClick={() => up('mode', 'slabs')}>Slab rates</button>

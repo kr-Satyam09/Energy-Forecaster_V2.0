@@ -24,6 +24,7 @@ from . import migrate
 from .db import make_engine, make_sessionmaker
 from .limiter import limiter
 from .predictor import Predictor
+from .campus import CampusFactors
 from .home import HomeModel
 from .routes import account, admin, appliances, auth, billcheck, forecast, teaser
 from .billcheck import Norms
@@ -94,6 +95,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     home_path = os.path.join(models_dir, "home_model.joblib")       # homes: optional, the app runs without it
     app.state.home = (HomeModel(home_path, os.path.join(models_dir, "home_hourly.json"))
                       if os.path.exists(home_path) else None)
+    campus_path = os.path.join(models_dir, "campus_factors.json")    # students present: optional too
+    app.state.campus = CampusFactors(campus_path) if os.path.exists(campus_path) else None
+    report_path = os.path.join(models_dir, "campus_report.json")
+    app.state.campus_report = json.load(open(report_path)) if os.path.exists(report_path) else None
     app.state.limiter = limiter
     limiter.enabled = settings.rate_limit
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DB
 
 from .. import weather as W
+from ..campus import GROUP as CAMPUS_GROUP, apply as apply_students
 from ..accuracy import compare
 from ..home import home_type
 from .. import appliance_catalogue as cat
@@ -103,6 +104,13 @@ class HomeIn(BaseModel):
     laptop: int = Field(0, ge=0, le=20)
 
 
+class StudentsIn(BaseModel):
+    """How full the building will be, as a share of its usual students on a normal term day."""
+    model_config = ConfigDict(extra="forbid")
+    pct: int = Field(100, ge=0, le=130)          # on the forecast days
+    bill_pct: int = Field(100, ge=0, le=130)     # when the bill or readings were taken
+
+
 class ForecastIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category: str = Field(max_length=40)
@@ -114,11 +122,14 @@ class ForecastIn(BaseModel):
     bill: BillIn | None = None
     readings: ReadingsIn | None = None
     home: HomeIn | None = None
+    students: StudentsIn | None = None
 
     @model_validator(mode="after")
     def _dates(self):
         if (self.category == HOME) != (self.home is not None):
             raise ValueError("Home details go with the Home building type, and only with it.")
+        if self.students and self.category not in CAMPUS_GROUP:
+            raise ValueError("Students present applies only to education buildings and hostels.")
         if self.bill and self.readings:
             raise ValueError("Give either a bill or daily readings, not both.")
         start = self.start_date or _today()
@@ -141,8 +152,18 @@ def meta(request: Request):
     from .appliances import EXTRA_TYPES
     m["appliance_building_types"] = [c["name"] for c in m["categories"]] + EXTRA_TYPES
     m["home_available"] = request.app.state.home is not None
+    m["campus"] = request.app.state.campus.meta() if request.app.state.campus else None
     m["limits"] = {"max_days": 14, "max_ahead_days": W.MAX_AHEAD_DAYS, "bill_max_past_days": W.MAX_PAST_DAYS}
     return m
+
+
+@router.get("/campus-report")
+@limiter.limit("30/minute")
+def campus_report(request: Request):
+    """The campus analysis behind "How the model was built" (aggregates only, no raw data)."""
+    if request.app.state.campus_report is None:
+        raise HTTPException(404, "The campus report has not been built.")
+    return request.app.state.campus_report
 
 
 @router.get("/geocode")
@@ -195,6 +216,10 @@ def forecast(request: Request, body: ForecastIn, db: DB = Depends(get_db), user:
     result = pred.forecast(body.category, body.floor_area_m2, body.year_built, weather,
                            body.bill.kwh if body.bill else None, bill_weather,
                            body.readings.kwh if body.readings else None, read_weather)
+    campus = request.app.state.campus
+    if body.students and campus:
+        ref = body.students.bill_pct if (body.bill or body.readings) else 100     # "typical" means a normal term
+        apply_students(result, campus.factor(body.category, body.students.pct, ref), body.students.pct, ref)
     result["weather_attribution"] = W.ATTRIBUTION
     result["location"] = body.location.label
     result["forecast_id"] = _save(db, user, "forecast", body, body.start_date, body.days, result)

@@ -53,3 +53,5 @@ e2e/screens/
 serve.log
 !models/home_model.joblib
 !models/home_hourly.json
+!models/campus_factors.json
+!models/campus_report.json

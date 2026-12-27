@@ -67,6 +67,20 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await ctx.close()
   }
 
+  await step('"How the model was built": the analysis, public, with charts', async () => {
+    const mp = await browser.newPage({ viewport: { width: 1280, height: 900 } }); watch(mp)
+    await mp.goto(BASE + '/how-it-was-built'); await mp.waitForSelector('.ms-sec')
+    assert.equal(await mp.locator('.ms-sec').count(), 10)
+    assert.ok(await mp.locator('.viz svg').count() >= 12, 'charts drawn')
+    assert.match(await mp.locator('.ms-stats').innerText(), /% → [\d.]+%/)
+    await mp.click('.ms-sec .chip:has-text("Boys hostel")')
+    assert.match(await mp.locator('svg[aria-label*="Boys hostel"]').first().getAttribute('aria-label'), /Boys hostel/)
+    await mp.locator('.viz-table summary').first().click()
+    assert.ok(await mp.locator('.viz-table[open] tbody tr').count() >= 6)
+    await a11y(mp, 'how the model was built')
+    await mp.screenshot({ path: path.join(SHOTS, '24-model-page.png'), fullPage: true })
+    await mp.close()
+  })
   await step('demo: no sign-up, examples, forecast vs actual, nothing kept', async () => {
     const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' })
     const d = await dctx.newPage(); watch(d)
@@ -85,12 +99,13 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     assert.equal(await d.locator('.act-row:not(.head)').count(), 7, 'all 7 past days can be checked')
     const preds = await d.locator('.daylist .dk').allInnerTexts()
     for (let i = 0; i < 3; i++) {
-      const v = Number(preds[i].replace(/[^\d.]/g, '')) * (i === 1 ? 1.2 : 0.95)
+      const v = Number(preds[i].replace(/[^\d.]/g, '')) * (i === 1 ? 1.2 : i === 2 ? 1.7 : 0.95)      // day 3: far too high
       await d.locator('.act-row:not(.head) input').nth(i).fill(String(Math.round(v)))
     }
     await d.click('button:has-text("Compare with the forecast")'); await d.waitForSelector('.act-sum')
     assert.equal(await d.locator('.act-pt').count(), 3, 'meter readings drawn on the chart')
     assert.match(await d.locator('.act-sum .kpi.main b').innerText(), /^\d+(\.\d)?%$/)
+    assert.match(await d.locator('.notice.unusual').first().innerText(), /Unusual day: .*Did something stay on/s)
     await d.locator('.actuals').scrollIntoViewIfNeeded(); await a11y(d, 'forecast vs actual'); await d.screenshot({ path: path.join(SHOTS, '00-forecast-vs-actual.png') })
     await d.click('.side a[href="/app/history"]'); await d.waitForSelector('.hbadge')
     assert.match(await d.locator('.hbadge').first().innerText(), /Checked: [\d.]+% off/)
@@ -249,6 +264,37 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
     await p.click('.show-switch button:has-text("Units")')
     assert.match(await p.locator('.kpi.main b').innerText(), /kWh/)
   })
+  await step('carbon, CSV download, and rates from your electricity company', async () => {
+    assert.match(await p.locator('.carbon').innerText(), /About [\d,.]+ (kg|tonnes) of CO₂ from the grid over these 7 days/)
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.res-tools button:has-text("Download CSV")')])
+    assert.match(dl.suggestedFilename(), /forecast\.csv$/)
+    const csv = require('fs').readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '').split(/\r?\n/)
+    assert.equal(csv[0], 'date,kwh,low,high,temp_min_c,temp_max_c,meter_kwh'); assert.equal(csv.filter(Boolean).length, 8)
+    await p.locator('.bill-head').scrollIntoViewIfNeeded()
+    if (!(await p.locator('#tariff-preset').count())) await p.click('.bill-head')
+    await p.selectOption('#tariff-preset', 'upcl'); await p.fill('#tariff-kw', '2')
+    assert.match(await p.locator('.preset').innerText(), /UERC tariff order for UPCL, 30 March 2026/)
+    await p.click('button:has-text("Fill in these rates")')
+    assert.deepEqual(await p.locator('.slab input[aria-label="Rate in rupees per unit"]').evaluateAll(es => es.map(e => e.value)), ['3.65', '5.25', '7.15', '7.8'])
+    assert.equal(await p.locator('.tariff label:has-text("Fixed charge per month") input').inputValue(), '170')   // ₹85 x 2 kW
+    await a11y(p, 'tariff presets')
+    // back to one rate of ₹8 and no fixed charge for the steps after this one
+    await p.click('.tariff button:has-text("One rate per unit")'); await p.fill('.tariff input[placeholder="For example 7.5"]', '8'); await p.fill('.tariff label:has-text("Fixed charge per month") input', '')
+  })
+  await step('a college: how full it will be changes the forecast', async () => {
+    await p.click('.side a[href="/app/forecast"]'); await p.click('.cat:has-text("Education")')
+    await p.fill('#area', '5000'); await p.click('text=Continue')
+    await p.fill('#place', 'Dehra'); await p.click('.place-list button >> nth=0'); await p.click('text=Continue')
+    await p.click('fieldset.students .chip:has-text("Semester break")')
+    const pct = Number((await p.locator('#students').inputValue()))
+    assert.ok(pct > 30 && pct < 90, `semester-break preset from the campus data: ${pct}%`)
+    await a11y(p, 'students present'); await p.click('text=Continue')
+    await p.click('.choice:has-text("I have last month’s bill")'); await p.fill('#kwh', '40000')
+    assert.equal(await p.locator('fieldset.students').count(), 1, 'and how full it was during the bill')
+    await p.click('text=Show my forecast'); await p.waitForSelector('.result', { timeout: 15000 })
+    assert.match(await p.locator('.story').innerText(), new RegExp(`Adjusted for ${pct}% of the usual students: about \\d+% less than with 100% present`))
+    await shot('21-college-students')
+  })
   await step('a home: 3 rooms, a kitchen and a bathroom, with a geyser', async () => {
     await p.click('.side a[href="/app/history"]'); await p.click('.side a[href="/app/forecast"]')
     await p.click('.cat:has-text("Home")')
@@ -320,15 +366,37 @@ const step = async (name, fn) => { process.stdout.write(`- ${name} … `); await
   })
   await step('history lists all four kinds (and the home forecast)', async () => {
     await p.click('.side a[href="/app/history"]'); await p.waitForSelector('.hrow')
-    assert.equal(await p.locator('.hrow').count(), 5); await a11y(p, 'history')
+    assert.equal(await p.locator('.hrow').count(), 6); await a11y(p, 'history')
     // every row carries a mini chart of its result: lines for forecasts, bars for years, a marker for the bill
-    assert.equal(await p.locator('.hrow .hspark').count(), 5)
+    assert.equal(await p.locator('.hrow .hspark').count(), 6)
     assert.equal(await p.locator('.hrow .hspark.bars').count(), 2)
     assert.equal(await p.locator('.hrow .hspark.pos').count(), 1)
     await p.waitForTimeout(1500)
     const dash = await p.locator('.hrow .hs-line').first().evaluate(e => getComputedStyle(e).strokeDashoffset)
     assert.ok(/^0(px)?$/.test(dash), `sparkline should have drawn in, dashoffset=${dash}`)
     await shot('19-history-sparks')
+  })
+  await step('compare two results side by side', async () => {
+    await p.click('.compare-bar button:has-text("Compare two")')
+    await p.locator('.hpick input').nth(0).check(); await p.locator('.hpick input').nth(1).check()
+    await p.click('button:has-text("Compare these two")'); await p.waitForURL(/\/app\/compare\?a=\d+&b=\d+/)
+    await p.waitForSelector('.cmp-say')
+    assert.equal(await p.locator('.cmp-card').count(), 2)
+    assert.match(await p.locator('.cmp-say').innerText(), /B uses [\d.]+% (less|more) than A each day|about the same/)
+    await a11y(p, 'compare'); await shot('22-compare')
+  })
+  await step('split a bill between flatmates, on the device', async () => {
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
+    await p.click('.side a[href="/app/split"]'); await p.waitForSelector('#split-amount')
+    await p.fill('#split-amount', '3000'); await p.fill('#split-units', '300')
+    await p.click('.choice:has-text("By use")')
+    await p.locator('.split-person input[type=number]').nth(1).fill('6')          // person 1: AC six hours a day
+    await p.locator('.split-person input').nth(0).fill('Asha')
+    const pays = (await p.locator('.split-table tbody td b').allInnerTexts()).map(x => Number(x.replace(/[₹,]/g, '')))
+    assert.equal(pays.reduce((a, b) => a + b, 0), 3000); assert.ok(pays[0] > 2 * pays[1], `the AC user pays more: ${pays}`)
+    await p.click('button:has-text("Copy for WhatsApp")'); await p.waitForSelector('button:has-text("Copied")')
+    assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Electricity bill ₹3,000, 300 units, 30 days, split by use[\s\S]*• Asha: ₹/)
+    await a11y(p, 'split a bill'); await shot('23-split')
   })
   await step('short screen: sign out is visible without scrolling', async () => {
     await p.setViewportSize({ width: 1280, height: 600 })
